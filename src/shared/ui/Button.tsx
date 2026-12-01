@@ -34,10 +34,13 @@ export function Button({
   style,
   onFocus,
   onBlur,
+  onHoverIn,
+  onHoverOut,
   ...rest
 }: ButtonProps) {
   const { colors } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
   const isDisabled = Boolean(disabled || loading);
 
   const labelTone: Record<ButtonVariant, TextTone> = {
@@ -64,7 +67,15 @@ export function Button({
         setIsFocused(false);
         onBlur?.(event);
       }}
-      style={({ pressed, hovered }) => {
+      onHoverIn={(event) => {
+        setIsHovered(true);
+        onHoverIn?.(event);
+      }}
+      onHoverOut={(event) => {
+        setIsHovered(false);
+        onHoverOut?.(event);
+      }}
+      style={({ pressed }) => {
         let backgroundColor = 'transparent';
         let borderColor = 'transparent';
         let borderWidth: number = tokens.space['0'];
@@ -74,7 +85,7 @@ export function Button({
             backgroundColor = colors['surface-sunken'];
           } else if (pressed) {
             backgroundColor = colors['brand-pressed'];
-          } else if (hovered) {
+          } else if (isHovered) {
             backgroundColor = colors['brand-hover'];
           } else {
             backgroundColor = colors.brand;
@@ -82,19 +93,19 @@ export function Button({
         } else if (variant === 'secondary') {
           borderWidth = tokens.border.hairline;
           borderColor = isDisabled ? colors['border-subtle'] : colors['border-strong'];
-          if (isDisabled || pressed || hovered) {
+          if (isDisabled || pressed || isHovered) {
             backgroundColor = colors['surface-sunken'];
           } else {
             backgroundColor = colors.surface;
           }
         } else if (variant === 'text') {
-          if (!isDisabled && (pressed || hovered)) {
+          if (!isDisabled && (pressed || isHovered)) {
             backgroundColor = colors['brand-subtle'];
           }
         } else if (variant === 'destructive') {
           if (isDisabled) {
             backgroundColor = colors['surface-sunken'];
-          } else if (pressed || hovered) {
+          } else if (pressed || isHovered) {
             backgroundColor = colors['error-subtle'];
           } else {
             backgroundColor = colors.error;
@@ -124,9 +135,9 @@ export function Button({
       }}
       {...rest}
     >
-      {({ pressed, hovered }) => {
+      {({ pressed }) => {
         const effectiveTone: TextTone =
-          variant === 'destructive' && !isDisabled && (pressed || hovered)
+          variant === 'destructive' && !isDisabled && (pressed || isHovered)
             ? 'error'
             : labelTone[variant];
 
