@@ -1,0 +1,10 @@
+node_modules
+.expo
+dist
+web-build
+docs
+GEMINI.md
+assets
+public
+src/core/theme/tokens.ts
+package-lock.json

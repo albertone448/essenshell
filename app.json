@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Essenshell",
+    "slug": "essenshell",
+    "scheme": "essenshell",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/brand/icon-1024.png",
+    "android": {
+      "package": "com.albertone.essenshell",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive-foreground.png",
+        "backgroundColor": "#1F4A35",
+        "monochromeImage": "./assets/brand/adaptive-monochrome.png"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./public/favicon-48.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/splash-icon-1024.png",
+          "imageWidth": 160,
+          "backgroundColor": "#F6F2E9",
+          "dark": {
+            "image": "./assets/brand/splash-icon-dark-1024.png",
+            "backgroundColor": "#0D1511"
+          }
+        }
+      ],
+      "expo-font",
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
