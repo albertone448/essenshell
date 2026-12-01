@@ -210,6 +210,26 @@ export async function updateCurrentUserPassword(
   return { error: null };
 }
 
+/** Verifies the user's current password before updating to a new one. */
+export async function changePasswordWithCurrent(
+  email: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ error: string | null }> {
+  assertConfigured();
+
+  const { error: verifyError } = await supabase.auth.signInWithPassword({
+    email,
+    password: currentPassword,
+  });
+
+  if (verifyError) {
+    return { error: 'La contraseña actual no es correcta.' };
+  }
+
+  return updateCurrentUserPassword(newPassword);
+}
+
 /** Fetches the current user's profile row under RLS. */
 export async function fetchUserProfile(userId: string): Promise<ProfileRow | null> {
   if (!isSupabaseConfigured) {

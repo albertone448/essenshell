@@ -51,6 +51,32 @@ export function validatePassword(password: string): string | null {
   return null;
 }
 
+/** Validates an in-session password change requiring the current password and confirmation. */
+export function validatePasswordChange(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string,
+): string | null {
+  if (currentPassword.length === 0) {
+    return 'Escribe tu contraseña actual.';
+  }
+
+  const newPasswordError = validatePassword(newPassword);
+  if (newPasswordError) {
+    return newPasswordError;
+  }
+
+  if (newPassword !== confirmPassword) {
+    return 'Las contraseñas no coinciden.';
+  }
+
+  if (newPassword === currentPassword) {
+    return 'La nueva contraseña debe ser distinta a la actual.';
+  }
+
+  return null;
+}
+
 /** Validates the numeric one-time recovery code sent by email. */
 export function validateOtpCode(raw: string): string | null {
   const cleaned = raw.trim();

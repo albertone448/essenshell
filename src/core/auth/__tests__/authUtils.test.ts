@@ -4,6 +4,7 @@ import {
   maskEmail,
   validateOtpCode,
   validatePassword,
+  validatePasswordChange,
 } from '@/core/auth/authUtils';
 
 describe('authUtils', () => {
@@ -51,6 +52,20 @@ describe('authUtils', () => {
       expect(validateOtpCode('123456')).toBeNull();
       expect(validateOtpCode('12ab56')).not.toBeNull();
       expect(validateOtpCode('123')).not.toBeNull();
+    });
+
+    it('validates in-session password change with current password and confirmation', () => {
+      expect(validatePasswordChange('', 'newpass123', 'newpass123')).toBe(
+        'Escribe tu contraseña actual.',
+      );
+      expect(validatePasswordChange('oldpass123', 'short', 'short')).not.toBeNull();
+      expect(validatePasswordChange('oldpass123', 'newpass123', 'otherpass123')).toBe(
+        'Las contraseñas no coinciden.',
+      );
+      expect(validatePasswordChange('samepass123', 'samepass123', 'samepass123')).toBe(
+        'La nueva contraseña debe ser distinta a la actual.',
+      );
+      expect(validatePasswordChange('oldpass123', 'newpass123', 'newpass123')).toBeNull();
     });
   });
 

@@ -15,7 +15,7 @@ import {
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
-import { maskEmail, updateCurrentUserPassword, useAuth, validatePassword } from '@/core/auth';
+import { changePasswordWithCurrent, maskEmail, useAuth, validatePasswordChange } from '@/core/auth';
 import {
   createTelegramLinkCode,
   sendTelegramTestMessage,
@@ -45,6 +45,8 @@ export function SettingsScreen() {
   } | null>(null);
   const [pendingLinkUrl, setPendingLinkUrl] = useState<string | null>(null);
 
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -143,30 +145,46 @@ export function SettingsScreen() {
     }
   };
 
+  const handleOpenPasswordForm = () => {
+    setPasswordError(null);
+    setPasswordSuccess(null);
+    setIsChangingPassword(true);
+  };
+
+  const handleCancelPasswordChange = () => {
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordError(null);
+    setIsChangingPassword(false);
+  };
+
   const handlePasswordChange = async () => {
     setPasswordError(null);
     setPasswordSuccess(null);
 
-    const validationError = validatePassword(newPassword);
+    const validationError = validatePasswordChange(currentPassword, newPassword, confirmPassword);
     if (validationError) {
       setPasswordError(validationError);
       return;
     }
 
-    if (newPassword !== confirmPassword) {
-      setPasswordError('Las contraseñas no coinciden.');
+    if (!user?.email) {
+      setPasswordError('No pudimos identificar tu cuenta. Vuelve a iniciar sesión.');
       return;
     }
 
     setUpdatingPassword(true);
     try {
-      const result = await updateCurrentUserPassword(newPassword);
+      const result = await changePasswordWithCurrent(user.email, currentPassword, newPassword);
       if (result.error) {
         setPasswordError(result.error);
         return;
       }
+      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setIsChangingPassword(false);
       setPasswordSuccess('Listo. Tu contraseña se actualizó.');
     } finally {
       setUpdatingPassword(false);
@@ -409,50 +427,86 @@ export function SettingsScreen() {
             <AppText variant="title-3">Cambiar contraseña</AppText>
           </View>
 
-          <TextField
-            label="Nueva contraseña"
-            placeholder="Mínimo 8 caracteres"
-            secureTextEntry
-            autoCapitalize="none"
-            value={newPassword}
-            onChangeText={(value) => {
-              setNewPassword(value);
-              if (passwordError) setPasswordError(null);
-              if (passwordSuccess) setPasswordSuccess(null);
-            }}
-          />
+          {isChangingPassword ? (
+            <>
+              <TextField
+                label="Contraseña actual"
+                placeholder="Escribe tu contraseña actual"
+                secureTextEntry
+                autoCapitalize="none"
+                value={currentPassword}
+                onChangeText={(value) => {
+                  setCurrentPassword(value);
+                  if (passwordError) setPasswordError(null);
+                }}
+              />
 
-          <TextField
-            label="Confirmar contraseña"
-            placeholder="Repite la nueva contraseña"
-            secureTextEntry
-            autoCapitalize="none"
-            value={confirmPassword}
-            onChangeText={(value) => {
-              setConfirmPassword(value);
-              if (passwordError) setPasswordError(null);
-              if (passwordSuccess) setPasswordSuccess(null);
-            }}
-          />
+              <TextField
+                label="Nueva contraseña"
+                placeholder="Mínimo 8 caracteres"
+                secureTextEntry
+                autoCapitalize="none"
+                value={newPassword}
+                onChangeText={(value) => {
+                  setNewPassword(value);
+                  if (passwordError) setPasswordError(null);
+                }}
+              />
 
-          {passwordError ? (
-            <AppText variant="body-sm" tone="error" accessibilityLiveRegion="polite">
-              {passwordError}
-            </AppText>
-          ) : passwordSuccess ? (
-            <AppText variant="body-sm" tone="success" accessibilityLiveRegion="polite">
-              {passwordSuccess}
-            </AppText>
-          ) : null}
+              <TextField
+                label="Confirmar nueva contraseña"
+                placeholder="Repite la nueva contraseña"
+                secureTextEntry
+                autoCapitalize="none"
+                value={confirmPassword}
+                onChangeText={(value) => {
+                  setConfirmPassword(value);
+                  if (passwordError) setPasswordError(null);
+                }}
+              />
 
-          <View style={styles.cardAction}>
-            <Button
-              label="Actualizar contraseña"
-              variant="secondary"
-              loading={updatingPassword}
-              onPress={() => void handlePasswordChange()}
-            />
-          </View>
+              {passwordError ? (
+                <AppText variant="body-sm" tone="error" accessibilityLiveRegion="polite">
+                  {passwordError}
+                </AppText>
+              ) : null}
+
+              <View style={styles.actionsRow}>
+                <Button
+                  label="Guardar contraseña"
+                  variant="primary"
+                  loading={updatingPassword}
+                  onPress={() => void handlePasswordChange()}
+                />
+                <Button
+                  label="Cancelar"
+                  variant="secondary"
+                  disabled={updatingPassword}
+                  onPress={handleCancelPasswordChange}
+                />
+              </View>
+            </>
+          ) : (
+            <>
+              <AppText variant="body-sm" tone="secondary">
+                Actualiza tu contraseña confirmando primero la actual.
+              </AppText>
+
+              {passwordSuccess ? (
+                <AppText variant="body-sm" tone="success" accessibilityLiveRegion="polite">
+                  {passwordSuccess}
+                </AppText>
+              ) : null}
+
+              <View style={styles.cardAction}>
+                <Button
+                  label="Cambiar contraseña"
+                  variant="secondary"
+                  onPress={handleOpenPasswordForm}
+                />
+              </View>
+            </>
+          )}
         </SurfaceCard>
 
         <SurfaceCard style={styles.card}>

@@ -1,5 +1,6 @@
 export { AuthProvider, useAuth, type AuthContextValue } from './AuthProvider';
 export {
+  changePasswordWithCurrent,
   fetchUserProfile,
   markOnboardingCompleted,
   requestPasswordRecovery,
@@ -16,6 +17,7 @@ export {
   USERNAME_REGEX,
   validateOtpCode,
   validatePassword,
+  validatePasswordChange,
   type IdentifierClassification,
 } from './authUtils';
 export { LoginScreen } from './LoginScreen';
