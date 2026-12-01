@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, type TextInputProps, View, type ViewStyle } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  TextInput,
+  type TextInputProps,
+  View,
+  type ViewStyle,
+} from 'react-native';
 
 import { getTextStyle, tokens, useTheme } from '@/core/theme';
 import { AppText } from '@/shared/ui/AppText';
@@ -83,6 +90,7 @@ export function TextField({
             styles.input,
             getTextStyle('body'),
             { color: disabled ? colors['text-tertiary'] : colors['text-primary'] },
+            Platform.OS === 'web' ? { outlineWidth: tokens.space['0'] } : undefined,
             style,
           ]}
           {...rest}

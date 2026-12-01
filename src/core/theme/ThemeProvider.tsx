@@ -8,7 +8,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { AccessibilityInfo, useColorScheme } from 'react-native';
+import { AccessibilityInfo, Platform, useColorScheme } from 'react-native';
 
 import {
   getMotionDuration,
@@ -100,6 +100,31 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   }, []);
 
   const colorScheme = resolveThemeName(preference, systemScheme);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      return;
+    }
+
+    document.documentElement.style.colorScheme = colorScheme;
+    document.documentElement.dataset.theme = colorScheme;
+
+    const ensureMeta = (name: string, content?: string) => {
+      if (document.head.querySelector(`meta[name="${name}"]`)) {
+        return;
+      }
+
+      const meta = document.createElement('meta');
+      meta.name = name;
+      if (content !== undefined) {
+        meta.content = content;
+      }
+      document.head.appendChild(meta);
+    };
+
+    ensureMeta('color-scheme', 'light dark');
+    ensureMeta('darkreader-lock');
+  }, [colorScheme]);
 
   const getDuration = useCallback(
     (key: MotionDurationKey, isOpacityOnly = false) =>
