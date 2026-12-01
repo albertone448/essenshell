@@ -1,63 +1,117 @@
-import { StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Check, Moon, Sun, Monitor } from 'lucide-react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { theme, tokens } from '@/core/theme/tokens';
+import { type ThemePreference, tokens, useTheme } from '@/core/theme';
+import { AppText, Button, ScreenContainer, StatusBadge, SurfaceCard, TextField } from '@/shared/ui';
+
+const PREFERENCE_OPTIONS: { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'Sistema' },
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Oscuro' },
+];
 
 export default function IndexScreen() {
-  const colorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const colors = theme(colorScheme);
+  const { preference, setPreference, colorScheme, colors, reduceMotion } = useTheme();
+  const [sampleValue, setSampleValue] = useState('');
+
+  const themeIcon =
+    preference === 'dark' ? (
+      <Moon size={tokens.icon.size.sm} strokeWidth={tokens.icon.strokeWidth} color={colors.info} />
+    ) : preference === 'light' ? (
+      <Sun size={tokens.icon.size.sm} strokeWidth={tokens.icon.strokeWidth} color={colors.info} />
+    ) : (
+      <Monitor
+        size={tokens.icon.size.sm}
+        strokeWidth={tokens.icon.strokeWidth}
+        color={colors.info}
+      />
+    );
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors['border-subtle'],
-          },
-        ]}
-      >
-        <Text style={[styles.overline, { color: colors['brand-text'] }]}>ESSENSHELL</Text>
-        <Text style={[styles.title, { color: colors['text-primary'] }]}>Base lista</Text>
-        <Text style={[styles.body, { color: colors['text-secondary'] }]}>
-          Tu espacio. Todo en uno. El núcleo y los tokens de diseño están conectados.
-        </Text>
+    <ScreenContainer>
+      <View style={styles.stack}>
+        <SurfaceCard style={styles.section}>
+          <View style={styles.headerRow}>
+            <AppText variant="overline" tone="brand">
+              ESSENSHELL · TEMA Y UI BASE
+            </AppText>
+            <StatusBadge
+              variant="info"
+              label={colorScheme === 'dark' ? 'Tema oscuro' : 'Tema claro'}
+              icon={themeIcon}
+            />
+          </View>
+
+          <AppText variant="title-1">Sistema visual listo</AppText>
+          <AppText variant="body" tone="secondary">
+            Tipografía Manrope cargada desde tokens, preferencia de apariencia guardada en el
+            dispositivo y componentes accesibles.
+          </AppText>
+
+          <StatusBadge
+            variant="success"
+            label={reduceMotion ? 'Reducir movimiento: activo' : 'Movimiento estándar'}
+            icon={
+              <Check
+                size={tokens.icon.size.sm}
+                strokeWidth={tokens.icon.strokeWidth}
+                color={colors.success}
+              />
+            }
+          />
+        </SurfaceCard>
+
+        <SurfaceCard style={styles.section}>
+          <AppText variant="title-3">Apariencia</AppText>
+          <AppText variant="body-sm" tone="secondary">
+            Elige cómo se ve la app. La preferencia se conserva al recargar.
+          </AppText>
+
+          <View style={styles.actionsRow}>
+            {PREFERENCE_OPTIONS.map((option) => (
+              <Button
+                key={option.value}
+                label={option.label}
+                variant={preference === option.value ? 'primary' : 'secondary'}
+                onPress={() => setPreference(option.value)}
+              />
+            ))}
+          </View>
+        </SurfaceCard>
+
+        <SurfaceCard style={styles.section}>
+          <AppText variant="title-3">Componentes de entrada</AppText>
+          <TextField
+            label="Campo de prueba"
+            placeholder="Escribe aquí para probar foco y contraste"
+            helperText="Etiqueta visible y altura mínima de 48 dp."
+            value={sampleValue}
+            onChangeText={setSampleValue}
+          />
+        </SurfaceCard>
       </View>
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: tokens.space['6'],
+  stack: {
+    gap: tokens.space['5'],
   },
-  card: {
-    width: '100%',
-    maxWidth: tokens.layout.contentMaxWidth,
-    borderWidth: tokens.border.hairline,
-    borderRadius: tokens.radius.lg,
-    padding: tokens.space['6'],
+  section: {
+    gap: tokens.space['3'],
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: tokens.space['2'],
   },
-  overline: {
-    fontSize: tokens.type.overline.size,
-    lineHeight: tokens.type.overline.lineHeight,
-    fontWeight: String(tokens.type.overline.weight) as '600',
-    letterSpacing: tokens.type.overline.letterSpacing,
-  },
-  title: {
-    fontSize: tokens.type['title-1'].size,
-    lineHeight: tokens.type['title-1'].lineHeight,
-    fontWeight: String(tokens.type['title-1'].weight) as '600',
-    letterSpacing: tokens.type['title-1'].letterSpacing,
-  },
-  body: {
-    fontSize: tokens.type.body.size,
-    lineHeight: tokens.type.body.lineHeight,
-    fontWeight: String(tokens.type.body.weight) as '400',
+  actionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: tokens.space['2'],
   },
 });
