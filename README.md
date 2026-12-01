@@ -59,7 +59,7 @@ npm install
 cp .env.example .env.local
 ```
 
-Fill in `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Never place private service keys, SMTP credentials, or bot tokens in client environment files.
+Fill in `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Never place private service/secret keys, SMTP credentials, or bot tokens in client environment files.
 
 3. Run the app:
 
