@@ -1,36 +1,37 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Slot } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppShell } from '@/core/navigation';
+import { ModulesProvider, useModules } from '@/core/settings';
 import { ThemeProvider, useTheme } from '@/core/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
 function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
-  const { colors, isDark, isHydrated } = useTheme();
+  const { isDark, isHydrated: themeHydrated } = useTheme();
+  const { isHydrated: modulesHydrated } = useModules();
+  const isReady = fontsReady && themeHydrated && modulesHydrated;
 
   useEffect(() => {
-    if (fontsReady && isHydrated) {
+    if (isReady) {
       void SplashScreen.hideAsync();
     }
-  }, [fontsReady, isHydrated]);
+  }, [isReady]);
 
-  if (!fontsReady || !isHydrated) {
+  if (!isReady) {
     return null;
   }
 
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.bg },
-        }}
-      />
+      <AppShell>
+        <Slot />
+      </AppShell>
     </>
   );
 }
@@ -48,7 +49,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <RootNavigator fontsReady={fontsReady} />
+        <ModulesProvider>
+          <RootNavigator fontsReady={fontsReady} />
+        </ModulesProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

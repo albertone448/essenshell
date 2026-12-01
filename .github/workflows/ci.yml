@@ -30,6 +30,9 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
+      - name: Generate Expo Router types
+        run: npx expo customize tsconfig.json
+
       - name: Run TypeScript typecheck
         run: npm run typecheck
 

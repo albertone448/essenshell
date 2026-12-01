@@ -1,0 +1,207 @@
+import { useRouter } from 'expo-router';
+import { ChevronRight, LayoutGrid, SlidersHorizontal } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+
+import { useModules } from '@/core/settings/ModulesProvider';
+import { tokens, useTheme } from '@/core/theme';
+import { AppText, Button, EmptyState, ScreenContainer, SurfaceCard } from '@/shared/ui';
+
+/** Home screen showing active module cards in user-selected order or an empty state. */
+export function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const router = useRouter();
+  const { colors } = useTheme();
+  const { activeModules } = useModules();
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  const isTwoColumn = width >= tokens.breakpoint.medium;
+
+  return (
+    <ScreenContainer edges={['top', 'left', 'right']}>
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <View style={styles.headerCopy}>
+            <AppText variant="title-1">Inicio</AppText>
+            <AppText variant="body-sm" tone="secondary">
+              Tus módulos activos, en el orden que elegiste.
+            </AppText>
+          </View>
+
+          <Button
+            label="Gestionar módulos"
+            variant="secondary"
+            icon={
+              <SlidersHorizontal
+                size={tokens.icon.size.sm}
+                strokeWidth={tokens.icon.strokeWidth}
+                color={colors['text-primary']}
+              />
+            }
+            onPress={() => router.push('/settings/modules')}
+          />
+        </View>
+
+        {activeModules.length === 0 ? (
+          <EmptyState
+            title="Todavía no tienes módulos activos"
+            description="Activa los que quieras usar. Puedes cambiarlos cuando quieras."
+            icon={
+              <LayoutGrid
+                size={tokens.icon.size.lg}
+                strokeWidth={tokens.icon.strokeWidth}
+                color={colors['brand-text']}
+              />
+            }
+            actionLabel="Activar módulos"
+            onAction={() => router.push('/settings/modules')}
+          />
+        ) : (
+          <View style={styles.grid}>
+            {activeModules.map((mod) => {
+              const Icon = mod.definition.icon;
+              const isFocused = focusedId === mod.definition.id;
+              const isHovered = hoveredId === mod.definition.id;
+
+              const focusStyle: ViewStyle = isFocused
+                ? {
+                    outlineColor: colors['focus-ring'],
+                    outlineWidth: tokens.border.focus,
+                    outlineOffset: tokens.border.focus,
+                    outlineStyle: 'solid',
+                  }
+                : {};
+
+              return (
+                <Pressable
+                  key={mod.definition.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={mod.definition.name}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/modules/[moduleId]',
+                      params: { moduleId: mod.definition.id },
+                    })
+                  }
+                  onFocus={() => setFocusedId(mod.definition.id)}
+                  onBlur={() =>
+                    setFocusedId((current) => (current === mod.definition.id ? null : current))
+                  }
+                  onHoverIn={() => setHoveredId(mod.definition.id)}
+                  onHoverOut={() =>
+                    setHoveredId((current) => (current === mod.definition.id ? null : current))
+                  }
+                  style={[
+                    styles.cardPressable,
+                    isTwoColumn ? styles.cardHalfWidth : styles.cardFullWidth,
+                    focusStyle,
+                  ]}
+                >
+                  <SurfaceCard variant={isHovered ? 'raised' : 'default'} style={styles.moduleCard}>
+                    <View style={styles.cardHeader}>
+                      <View style={styles.cardTitleGroup}>
+                        <View
+                          style={[
+                            styles.moduleIconBadge,
+                            { backgroundColor: colors['brand-subtle'] },
+                          ]}
+                        >
+                          <Icon
+                            size={tokens.icon.size.md}
+                            strokeWidth={tokens.icon.strokeWidth}
+                            color={colors['brand-text']}
+                          />
+                        </View>
+                        <AppText variant="title-3" style={styles.cardTitle} numberOfLines={1}>
+                          {mod.definition.name}
+                        </AppText>
+                      </View>
+                      <ChevronRight
+                        size={tokens.icon.size.md}
+                        strokeWidth={tokens.icon.strokeWidth}
+                        color={colors['text-tertiary']}
+                      />
+                    </View>
+
+                    <View
+                      style={[styles.summaryPlaceholder, { borderColor: colors['border-subtle'] }]}
+                    >
+                      <AppText variant="body-sm" tone="tertiary">
+                        Resumen del módulo (más adelante)
+                      </AppText>
+                    </View>
+                  </SurfaceCard>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    </ScreenContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: tokens.space['6'],
+  },
+  header: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.space['3'],
+  },
+  headerCopy: {
+    gap: tokens.space['1'],
+    flexShrink: 1,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: tokens.space['4'],
+  },
+  cardPressable: {
+    borderRadius: tokens.radius.lg,
+    minHeight: tokens.layout.minTouchTarget,
+  },
+  cardFullWidth: {
+    width: '100%',
+  },
+  cardHalfWidth: {
+    width: '48%',
+  },
+  moduleCard: {
+    gap: tokens.space['4'],
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.space['3'],
+  },
+  cardTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['3'],
+    flex: 1,
+  },
+  moduleIconBadge: {
+    width: tokens.layout.minTouchTarget,
+    height: tokens.layout.minTouchTarget,
+    borderRadius: tokens.radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardTitle: {
+    flex: 1,
+  },
+  summaryPlaceholder: {
+    borderWidth: tokens.border.hairline,
+    borderStyle: 'dashed',
+    borderRadius: tokens.radius.sm,
+    paddingHorizontal: tokens.space['3'],
+    paddingVertical: tokens.space['3'],
+  },
+});
