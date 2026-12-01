@@ -7,4 +7,5 @@ GEMINI.md
 assets
 public
 src/core/theme/tokens.ts
+supabase/config.jsonc
 package-lock.json

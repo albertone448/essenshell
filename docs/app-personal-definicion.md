@@ -27,9 +27,10 @@
 | Frontend | Expo (React Native) con TypeScript, un solo código para Android y web, compilación del APK en la nube con EAS, desarrollo en VS Code sin Android Studio | CONFIRMADO |
 | Hosting web | Vercel (export estático de Expo web) | CONFIRMADO |
 | Backend | Supabase (Postgres, auth, Edge Functions), sin servidor propio | CONFIRMADO |
+| Ambientes de Supabase | Un solo proyecto de Supabase por ahora (plan Free); se podrá separar dev/prod más adelante reutilizando las migraciones versionadas | CONFIRMADO |
 | Organización del código | Monolito modular: un repo, cada módulo con su carpeta en app y en base de datos/funciones | CONFIRMADO |
 | Usuarios | Multiusuario aislado desde el inicio: login, cada fila con user_id y políticas RLS. Cada usuario ve solo lo suyo | CONFIRMADO |
-| Cuenta | Cada usuario tiene correo y nombre de usuario (único, sin distinguir mayúsculas). Contraseña siempre obligatoria | CONFIRMADO |
+| Cuenta | Cada usuario tiene correo y nombre de usuario (único, sin distinguir mayúsculas, 3–20 caracteres `a-z`, `0-9`, `_`; `NULL` inicialmente al crearse desde el panel hasta asignarlo en `profiles`). Contraseña siempre obligatoria (mínimo 8 caracteres) | CONFIRMADO |
 | Login | Se puede entrar con correo o con nombre de usuario, más contraseña | CONFIRMADO |
 | Login por usuario (implementación) | Una Edge Function recibe usuario y contraseña, busca el correo en el servidor e inicia sesión. El correo nunca se expone al cliente | CONFIRMADO |
 | Sesión | Persistente: se inicia sesión una vez y se mantiene (refresh tokens), en celular y en web | CONFIRMADO |
@@ -150,3 +151,5 @@ Idea: mezcla de Google Calendar y Google Tasks, personalizada, con avisos por Te
 - 2026-12-01 · Antigravity · Bot de Telegram creado: nombre visible `Essenshell`, usuario `@essenshell_bot` · Creado por Alberto en @BotFather durante Fase 0 · CONFIRMADO
 - 2026-12-01 · Antigravity · Cierre de Fase 0 (Cuentas y herramientas): verificadas herramientas en Ubuntu (Node v24.22.0, npm 11.19.1, Git 2.43.0 en rama main, gh 2.103.3, eas-cli 27.11.0, supabase 3.4.0 sin Docker, vercel 68.0.0) y cuentas listas (GitHub, Expo, Supabase, Vercel, bot @essenshell_bot con avatar, contraseña de aplicación de Gmail y cron-job.org). Pendiente: ninguno de Fase 0 · Criterio "listo cuando" de Fase 0 cumplido · CONFIRMADO
 - 2026-12-01 · Antigravity · Cierre de Fase 1 (Repositorio y app base): repo privado albertone448/essenshell, Expo SDK 58 + Expo Router (web SPA), ESLint + Prettier + Jest ligero (5 suites, 22 pruebas) + GitHub Actions CI en verde, tema claro/oscuro/sistema desde tokens.ts, fuentes Manrope, componentes UI base accesibles, registro central con 2 módulos de ejemplo y navegación responsive (barra inferior, rail, barra lateral) verificados en navegador y Expo Go. Pendiente: conectar persistencia de módulos, Auth y Telegram a Supabase en Fases 2–4 · Criterio "listo cuando" de Fase 1 cumplido · CONFIRMADO
+- 2026-12-01 · Antigravity · Ambientes de Supabase: un solo proyecto en plan Free por ahora · Evitar duplicación de cron, respaldos, SMTP y webhook en el shell; las migraciones versionadas permiten separar dev/prod después · CONFIRMADO
+- 2026-12-01 · Antigravity · Reglas de cuenta para Fase 2: `username` de 3–20 caracteres (`a-z`, `0-9`, `_`) único (`citext`) y `NULL` inicialmente al crear usuarios desde el panel hasta asignarlo en `profiles`; contraseña mínimo 8 caracteres · Evitar nombres temporales inventados y mantener visibilidad de usuarios sin `username` asignado · CONFIRMADO
