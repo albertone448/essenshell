@@ -18,10 +18,15 @@ export interface AppTextProps extends TextProps {
   tone?: TextTone;
 }
 
-/** Accessible text primitive bound to Manrope typography and semantic theme colors. */
+/**
+ * Accessible text primitive bound to Manrope typography and semantic theme colors.
+ * Text is non-selectable by default so UI chrome behaves like an app on web
+ * (no text caret or I-beam cursor); pass `selectable` for copyable content.
+ */
 export function AppText({
   variant = 'body',
   tone = 'primary',
+  selectable = false,
   style,
   children,
   ...rest
@@ -41,7 +46,11 @@ export function AppText({
   };
 
   return (
-    <Text style={[getTextStyle(variant), { color: toneColorMap[tone] }, style]} {...rest}>
+    <Text
+      selectable={selectable}
+      style={[getTextStyle(variant), { color: toneColorMap[tone] }, style]}
+      {...rest}
+    >
       {children}
     </Text>
   );

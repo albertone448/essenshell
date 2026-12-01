@@ -355,9 +355,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: tokens.space['3'],
   },
+  // ScrollView clips overflow, so content keeps room for the focus ring (width + offset).
   railNavContent: {
     alignItems: 'center',
     gap: tokens.space['2'],
+    padding: tokens.border.focus * 2,
   },
   railFooter: {
     paddingTop: tokens.space['2'],
@@ -380,6 +382,7 @@ const styles = StyleSheet.create({
   },
   sidebarNavContent: {
     gap: tokens.space['1'],
+    padding: tokens.border.focus * 2,
   },
   sidebarItem: {
     minHeight: tokens.layout.minTouchTarget,
