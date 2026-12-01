@@ -73,8 +73,9 @@ npm run typecheck    # Run TypeScript strict type checking
 npm run test         # Run unit tests (Jest)
 ```
 
-## Deployment
+## Deployment & Operations
 
-- **Web (PWA):** Exported as a single-page application (`npx expo export --platform web`) and deployed to Vercel.
-- **Android (APK):** Built in the cloud with EAS Build (`eas build --platform android`) and updated via EAS Update for JS-only changes.
-- **Backend:** Migrations and Edge Functions are deployed through Supabase CLI (`supabase db push`, `supabase functions deploy`).
+- **Web (PWA):** Exported as a single-page application (`npx expo export --platform web`) and deployed automatically to Vercel on pushes to `main` (configured via `vercel.json` and `public/index.html`).
+- **Android (APK):** Built in the cloud with EAS Build (`eas build --platform android --profile production`) and updated over-the-air for JS-only changes via EAS Update (`eas update --channel production --environment production -p android`).
+- **Backend (Supabase):** Migrations and Edge Functions are deployed through Supabase CLI without local Docker (`supabase db push --remote`, `supabase functions deploy <name> --use-api --no-verify-jwt`).
+- **Cron & Backups:** An external daily cron calls `cron-heartbeat` (authenticated with `X-Cron-Secret`) to keep Supabase active and serve as the future notification trigger. Automated weekly Postgres 17 `pg_dump` backups run in a dedicated private operations repository (`essenshell-backups`) so this codebase stays free of database credentials and dumps.

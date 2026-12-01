@@ -45,7 +45,7 @@
 | Bot de Telegram | Nombre visible `Essenshell`, usuario `@essenshell_bot` (`t.me/essenshell_bot`). Incluye desvincular en Ajustes y respuesta breve ante mensajes que no son `/start <código>` | CONFIRMADO |
 | Telegram por módulo | Todos los módulos envían al mismo chat por el servicio del núcleo; cada mensaje indica de qué módulo viene. Separar se reevalúa si hace falta | CONFIRMADO |
 | Programación de avisos | Cron externo (por ejemplo cron-job.org) que llama a una Edge Function. También evita la pausa por inactividad de Supabase | CONFIRMADO |
-| Respaldos | pg_dump semanal automatizado (el plan gratis no trae respaldos) | CONFIRMADO |
+| Respaldos | `pg_dump` semanal automatizado (Postgres 17, esquemas `public` y `auth`, validado con `pg_restore --list`) en repositorio privado separado (`albertone448/essenshell-backups`) con artefactos privados de 90 días de retención | CONFIRMADO |
 
 ## Arquitectura entre módulos
 
@@ -54,7 +54,7 @@
 - Servicios compartidos en el núcleo (no dentro de un módulo): usuarios, infraestructura de notificaciones (Telegram y correo) y el motor de repetición y avisos, para que módulos futuros lo reutilicen. CONFIRMADO
 - El motor de repetición y avisos se construye junto con el to-do y luego se mueve al núcleo, no antes. CONFIRMADO
 - Estadísticas que crucen módulos se arman con vistas de solo lectura sobre esas interfaces. CONFIRMADO, para después
-- Visualmente, todo módulo usa los mismos tokens y componentes y se identifica por nombre e ícono, no por un color propio. PROPUESTO
+- Visualmente, todo módulo usa los mismos tokens y componentes y se identifica por nombre e ícono, no por un color propio. Cada módulo puede usar un ícono SVG personalizado (1 solo archivo monocromo con `currentColor`, `viewBox="0 0 24 24"`, sin fondo ni contenedor, con geometría coherente con A+E y peso visual ligero cercano al trazo 1.75 de Lucide), manteniendo Lucide como respaldo. CONFIRMADO
 
 ## Pantalla de inicio
 
@@ -94,10 +94,11 @@ Estándares de repositorio y pruebas: código y commits en inglés (Conventional
 
 No incluye: motor de repetición y avisos, resúmenes en las tarjetas de Inicio, ni abstracciones genéricas más allá del registro de módulos.
 
-## Primer módulo: tareas y eventos
+## Primer módulo: OnTrack (tareas y eventos)
 
-Idea: mezcla de Google Calendar y Google Tasks, personalizada, con avisos por Telegram.
+Nombre del módulo: **OnTrack** (CONFIRMADO). Descripción corta en gestión de módulos: *"Tareas, eventos y recordatorios"* (PROPUESTO). Idea: mezcla de Google Calendar y Google Tasks, personalizada, con avisos por Telegram.
 
+- Ícono del módulo (`ontrack-icon.svg`): ya generado y listo para importar desde la ruta local temporal `/home/albertone448/Downloads/OnTrack_Assets` (copiar solo el `.svg` dentro del repositorio al construir el módulo, dejar fuera el PNG de vista previa y retirar esta ruta local del documento una vez importado). CONFIRMADO
 - Dos clases de elementos: **tareas** (se marcan como hechas) y **eventos** (citas, cumpleaños; solo se recuerdan). CONFIRMADO
 - La fecha del elemento es fija; los avisos son relativos a esa fecha (por ejemplo 7 días antes, 1 día antes, el mismo día). CONFIRMADO
 - Varios avisos por elemento. CONFIRMADO
@@ -105,10 +106,16 @@ Idea: mezcla de Google Calendar y Google Tasks, personalizada, con avisos por Te
 - **Tipos creados por el usuario desde la app**, guardados como datos y no en el código: nombre, color, clase (tarea o evento), repetición por defecto, avisos por defecto y hora por defecto. Cada usuario tiene los suyos. Al crear la cuenta se generan algunos predefinidos (por ejemplo Cumpleaños, Cita). CONFIRMADO
 - El color de un tipo se guarda por nombre (verde, azul...), no por hex, para que cada tema use su valor. PROPUESTO
 - Los tipos configuran comportamiento, pero no agregan campos ni pantallas nuevas. Si algo necesita sus propios datos o pantallas, es un módulo. CONFIRMADO
-- Botones en el mensaje de Telegram para marcar tareas como hechas o posponer, sin IA. CONFIRMADO
+- Flujo de creación: se elige primero el Tipo, que precarga sus valores por defecto (color, clase, repetición, avisos), pero modificables para ese elemento puntual. CONFIRMADO
+- Sección dedicada para administrar tareas y eventos recurrentes por separado de la lista del día; en el MVP no se manejan excepciones por ocurrencia individual. CONFIRMADO
+- Campo opcional de notas en texto plano por elemento. CONFIRMADO
+- Tareas sin fecha permitidas (solo para tareas, no eventos); siempre visibles en vista de lista y excluidas del calendario. CONFIRMADO
+- Historial de tareas completadas ("Hechas"): sección colapsable ordenada de más reciente a más antigua, con opción de desmarcar. CONFIRMADO
+- Manejo de atrasadas: las tareas diarias caducan y desaparecen automáticamente al pasar su día; las semanales, de menor frecuencia y puntuales permanecen visibles como atrasadas con prioridad visual primero (color semántico de error + etiqueta), con opción de marcarlas como omitidas ("no se hizo") sin marcarlas como hechas. CONFIRMADO
+- Botón en el mensaje de Telegram para marcar tareas como hechas (los eventos son solo informativos). CONFIRMADO (botón "Posponer" descartado para el MVP).
 - Distinción visual entre **rutina** (lo que se repite con frecuencia) y **puntual** (lo que no se repite o se repite poco, como cumpleaños), para que lo nuevo resalte. CONFIRMADO
 - Canales visuales: el color identifica el tipo; la intensidad (tenue o fuerte) indica rutina o puntual; además lo puntual usa texto principal en peso 600 y la rutina texto secundario en peso 400. CONFIRMADO el concepto, PROPUESTO el detalle
-- La categoría rutina/puntual se calcula a partir de la frecuencia de repetición, con opción de cambiarla a mano. CONFIRMADO
+- Corte automático rutina/puntual: diaria y semanal se clasifican como **rutina**; mensual, trimestral, anual y sin repetición se clasifican como **puntual** (siempre con opción de cambiarlo a mano). CONFIRMADO
 - Vista de calendario como otra forma de ver los mismos datos. CONFIRMADO, para después
 
 ## Próximos pasos
@@ -119,7 +126,6 @@ Idea: mezcla de Google Calendar y Google Tasks, personalizada, con avisos por Te
 
 ## Pendientes
 
-- Dónde está el corte entre rutina y puntual (¿mensual cuenta como rutina?).
 - Hora estándar de los avisos (por ejemplo, a qué hora llega "un día antes").
 - Si cambiar un tipo afecta a los elementos ya creados o solo a los nuevos.
 - Si una tarea completada antes de tiempo cancela sus avisos restantes (suposición: sí).
@@ -145,6 +151,9 @@ Idea: mezcla de Google Calendar y Google Tasks, personalizada, con avisos por Te
 - Campos personalizados por tipo.
 - Login con link mágico o con Google.
 - Primera reconstrucción del símbolo A+E (v1), reemplazada por la v2.
+- Botón "Posponer" en mensajes de Telegram (revaluar después del MVP).
+- Excepciones por ocurrencia individual en series recurrentes (mover solo una instancia).
+- Conteo o seguimiento de rutinas diarias no completadas (corresponde a un eventual módulo de Hábitos).
 
 ## Bitácora
 
@@ -160,3 +169,9 @@ Idea: mezcla de Google Calendar y Google Tasks, personalizada, con avisos por Te
 - 2026-12-01 · Antigravity · Fase 4 (Telegram): confirmado incluir "Desvincular Telegram" en Ajustes y respuesta breve útil del bot ante mensajes que no son `/start <código>` · Aprobado por Alberto al iniciar Fase 4 · CONFIRMADO
 - 2026-12-01 · Antigravity · Cierre de Fase 4 (Telegram): desplegadas las 4 Edge Functions (`telegram-link-code`, `telegram-webhook`, `telegram-send-test`, `telegram-unlink`) y servicio compartido con verificación de módulo activo (`_shared/telegram.ts`), secretos `TELEGRAM_BOT_TOKEN` y `TELEGRAM_WEBHOOK_SECRET` cargados en Supabase, webhook registrado con `secret_token` y tarjeta de Telegram conectada en Ajustes. Verificada vinculación real de `@essenshell_bot`, consumo atómico del código (`used_at`), rechazo `401` ante secreto inválido, mensaje de prueba y respuesta breve. Pendiente: ninguno de Fase 4 · Criterio "listo cuando" de Fase 4 cumplido · CONFIRMADO
 - 2026-12-01 · Antigravity · Cierre de Fase 5 (Despliegue web PWA en Vercel y APK en EAS): configurado `public/index.html` y `vercel.json` (export SPA con rewrite a `/index.html`, manifest PWA e íconos de marca), corregido acceso estático literal a `process.env.EXPO_PUBLIC_*` para builds de producción (`src/core/supabase/config.ts`), desplegada y verificada la web PWA en `https://essenshell.vercel.app` (login, recarga de rutas internas e instalación en Chrome Ubuntu); configurado `expo-updates` (`runtimeVersion.policy: "appVersion"`), proyecto EAS `@albertone448/essenshell` y `eas.json` (perfiles `preview` y `production` generando APK con `autoIncrement` y variables públicas en EAS); compilado e instalado el primer APK de producción en Android y respaldado el keystore fuera del repositorio. Pendiente: prueba en vivo de publicación OTA con `eas update --channel production` (se puede verificar antes de Fase 6 o en el siguiente cambio de JS) · Despliegue web PWA y APK verificados de punta a punta · CONFIRMADO
+- 2026-12-01 · Notebook · Definiciones base del módulo de tareas y eventos: sección dedicada de Recurrentes (sin excepciones en MVP), flujo de creación guiado por Tipo, campo de notas, tareas sin fecha, historial colapsable de Hechas, caducidad automática solo para diarias, estado "omitida" y prioridad visual para atrasadas semanales/puntuales, y retiro del botón "Posponer" en Telegram · Mantener el MVP simple, evitar basura visual en rutinas diarias y no forzar al usuario a marcar como hecha una tarea que no aplicó · CONFIRMADO
+- 2026-12-01 · Notebook · Corte automático rutina/puntual: diaria y semanal son rutina; mensual o menos frecuente y sin repetición son puntual (editable a mano) · Lo semanal es habitual mientras está vigente, mientras que lo mensual o menos frecuente debe resaltar para no pasarse · CONFIRMADO
+- 2026-12-01 · Notebook · Íconos personalizados por módulo: cada módulo admite 1 SVG monocromo propio (`24×24`, `currentColor`, sin fondo, peso ligero) con Lucide como respaldo · Reforzar la identidad familiar de Essenshell y el nivel de portafolio sin frenar la creación rápida de módulos ni romper el equilibrio visual con la navegación · CONFIRMADO
+- 2026-12-01 · Notebook · Nombre del primer módulo: `OnTrack` · Refleja mantenerse constantemente al día con rutinas, recurrentes y eventos, siguiendo el enfoque de nombres propios en inglés estilo Essenshell · CONFIRMADO
+- 2026-12-01 · Antigravity · Respaldos semanales en repositorio privado separado (`albertone448/essenshell-backups`) con artefactos privados de 90 días · Mantener respaldos y credenciales de BD desacoplados del repositorio de código para poder hacerlo público en portafolio · CONFIRMADO
+- 2026-12-01 · Antigravity · Cierre de Fase 6 (Operación) y del Shell (walking skeleton): verificado `eas update --channel production` OTA en el APK instalado junto con la mejora de cambio de contraseña colapsable con verificación de contraseña actual; desplegada Edge Function `cron-heartbeat` protegida con `X-Cron-Secret` y configurado cron diario en `cron-job.org` (`200 OK` verificado); creado repo privado `albertone448/essenshell-backups` con workflow semanal `postgresql-client-17` (`pg_dump` + validación `pg_restore --list`), ejecutado manualmente con éxito y artefacto `.dump` verificable; actualizado `README.md`. Pendiente: ninguno del shell · Criterios "listo cuando" de Fases 0 a 6 cumplidos; shell terminado y listo para construir `OnTrack` · CONFIRMADO
