@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createContext,
   type PropsWithChildren,
@@ -9,6 +8,8 @@ import {
   useState,
 } from 'react';
 
+import { useAuth } from '@/core/auth';
+import { isSupabaseConfigured, supabase, type UserModuleRow } from '@/core/supabase';
 import {
   buildDefaultPreferences,
   getActiveModules,
@@ -21,8 +22,6 @@ import {
   type UserModulePreference,
 } from '@/modules';
 
-const USER_MODULES_STORAGE_KEY = '@essenshell/user-modules';
-
 export interface ModulesContextValue {
   modules: ResolvedModule[];
   activeModules: ResolvedModule[];
@@ -30,92 +29,162 @@ export interface ModulesContextValue {
   isHydrated: boolean;
   toggleModule: (moduleId: string, enabled: boolean) => void;
   moveModule: (moduleId: string, direction: 'up' | 'down') => void;
+  saveInitialSelection: (selectedIds: string[]) => Promise<{ error: string | null }>;
 }
 
 const ModulesContext = createContext<ModulesContextValue | null>(null);
 
-function isUserModulePreferenceArray(value: unknown): value is UserModulePreference[] {
-  if (!Array.isArray(value)) {
-    return false;
-  }
-
-  return value.every(
-    (item) =>
-      typeof item === 'object' &&
-      item !== null &&
-      typeof (item as UserModulePreference).moduleId === 'string' &&
-      typeof (item as UserModulePreference).enabled === 'boolean' &&
-      typeof (item as UserModulePreference).position === 'number',
-  );
-}
-
 /**
- * Provides active, favorite, and ordered module state.
- * Uses AsyncStorage during Phase 1 and will sync with Supabase `user_modules` in Phase 3.
+ * Provides active, favorite, and ordered module state synced with Supabase `public.user_modules`.
  */
 export function ModulesProvider({ children }: PropsWithChildren) {
+  const { user, isHydrated: authHydrated } = useAuth();
   const [preferences, setPreferences] = useState<UserModulePreference[]>(() =>
     buildDefaultPreferences(MODULE_REGISTRY),
   );
-  const [isHydrated, setIsHydrated] = useState(false);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
-    async function hydratePreferences() {
+    if (!authHydrated || !user || !isSupabaseConfigured) {
+      return;
+    }
+
+    async function loadUserModules(userId: string) {
       try {
-        const raw = await AsyncStorage.getItem(USER_MODULES_STORAGE_KEY);
-        if (raw && isMounted) {
-          const parsed: unknown = JSON.parse(raw);
-          if (isUserModulePreferenceArray(parsed)) {
-            setPreferences(parsed);
-          }
+        const { data, error } = await supabase
+          .from('user_modules')
+          .select('module_id, enabled, position')
+          .eq('user_id', userId)
+          .order('position', { ascending: true });
+
+        if (!isMounted) {
+          return;
         }
-      } catch {
-        // Fall back to default module preferences if local storage fails.
+
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const rows = data as Pick<UserModuleRow, 'module_id' | 'enabled' | 'position'>[];
+          setPreferences(
+            rows.map((row) => ({
+              moduleId: row.module_id,
+              enabled: row.enabled,
+              position: row.position,
+            })),
+          );
+        } else if (!error) {
+          // No rows yet: all modules start disabled until onboarding or manual activation.
+          setPreferences(
+            MODULE_REGISTRY.map((mod, position) => ({
+              moduleId: mod.id,
+              enabled: false,
+              position,
+            })),
+          );
+        }
       } finally {
         if (isMounted) {
-          setIsHydrated(true);
+          setLoadedUserId(userId);
         }
       }
     }
 
-    void hydratePreferences();
+    void loadUserModules(user.id);
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [user, authHydrated]);
+
+  const isHydrated = !authHydrated
+    ? false
+    : !user || !isSupabaseConfigured
+      ? true
+      : loadedUserId === user.id;
+
+  const effectivePreferences = useMemo(
+    () =>
+      !user || !isSupabaseConfigured || loadedUserId !== user.id
+        ? buildDefaultPreferences(MODULE_REGISTRY)
+        : preferences,
+    [user, loadedUserId, preferences],
+  );
 
   const modules = useMemo(
-    () => reconcileModulePreferences(MODULE_REGISTRY, preferences),
-    [preferences],
+    () => reconcileModulePreferences(MODULE_REGISTRY, effectivePreferences),
+    [effectivePreferences],
   );
 
   const activeModules = useMemo(() => getActiveModules(modules), [modules]);
   const favoriteModules = useMemo(() => getFavoriteModules(modules), [modules]);
 
-  const persistPreferences = useCallback((next: UserModulePreference[]) => {
-    setPreferences(next);
-    void AsyncStorage.setItem(USER_MODULES_STORAGE_KEY, JSON.stringify(next)).catch(() => {
-      // Keep in-memory selection if local persistence fails.
-    });
-  }, []);
+  const upsertPreferencesToSupabase = useCallback(
+    async (next: UserModulePreference[]): Promise<{ error: string | null }> => {
+      if (!user || !isSupabaseConfigured) {
+        return { error: null };
+      }
+
+      const rows = next.map((pref) => ({
+        user_id: user.id,
+        module_id: pref.moduleId,
+        enabled: pref.enabled,
+        position: pref.position,
+      }));
+
+      const { error } = await supabase
+        .from('user_modules')
+        .upsert(rows, { onConflict: 'user_id,module_id' });
+
+      if (error) {
+        return { error: 'No pudimos guardar el estado de tus módulos.' };
+      }
+
+      return { error: null };
+    },
+    [user],
+  );
 
   const toggleModule = useCallback(
     (moduleId: string, enabled: boolean) => {
       const next = toggleModuleEnabled(modules, moduleId, enabled);
-      persistPreferences(next);
+      setPreferences(next);
+      void upsertPreferencesToSupabase(next);
     },
-    [modules, persistPreferences],
+    [modules, upsertPreferencesToSupabase],
   );
 
   const moveModule = useCallback(
     (moduleId: string, direction: 'up' | 'down') => {
       const next = moveModulePosition(modules, moduleId, direction);
-      persistPreferences(next);
+      setPreferences(next);
+      void upsertPreferencesToSupabase(next);
     },
-    [modules, persistPreferences],
+    [modules, upsertPreferencesToSupabase],
+  );
+
+  const saveInitialSelection = useCallback(
+    async (selectedIds: string[]): Promise<{ error: string | null }> => {
+      const selectedSet = new Set(selectedIds);
+      const selected = MODULE_REGISTRY.filter((mod) => selectedSet.has(mod.id));
+      const unselected = MODULE_REGISTRY.filter((mod) => !selectedSet.has(mod.id));
+
+      const next: UserModulePreference[] = [
+        ...selected.map((mod, index) => ({
+          moduleId: mod.id,
+          enabled: true,
+          position: index,
+        })),
+        ...unselected.map((mod, index) => ({
+          moduleId: mod.id,
+          enabled: false,
+          position: selected.length + index,
+        })),
+      ];
+
+      setPreferences(next);
+      return upsertPreferencesToSupabase(next);
+    },
+    [upsertPreferencesToSupabase],
   );
 
   const value = useMemo<ModulesContextValue>(
@@ -126,8 +195,17 @@ export function ModulesProvider({ children }: PropsWithChildren) {
       isHydrated,
       toggleModule,
       moveModule,
+      saveInitialSelection,
     }),
-    [modules, activeModules, favoriteModules, isHydrated, toggleModule, moveModule],
+    [
+      modules,
+      activeModules,
+      favoriteModules,
+      isHydrated,
+      toggleModule,
+      moveModule,
+      saveInitialSelection,
+    ],
   );
 
   return <ModulesContext.Provider value={value}>{children}</ModulesContext.Provider>;

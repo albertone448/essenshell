@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { getUserInitials, useAuth } from '@/core/auth';
 import { BrandLogo } from '@/core/navigation/BrandLogo';
 import {
   getNavigationMode,
@@ -106,7 +107,12 @@ export function AppShell({ children }: PropsWithChildren) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const { user, profile } = useAuth();
   const { activeModules, favoriteModules } = useModules();
+
+  const initials = getUserInitials(profile?.display_name, profile?.username, user?.email);
+  const displayName = profile?.display_name ?? profile?.username ?? 'Usuario';
+  const subtitle = profile?.username ? `@${profile.username}` : 'Cuenta activa';
 
   const homeActive = isRouteActive(pathname, '/');
   const settingsActive = isRouteActive(pathname, '/settings');
@@ -291,15 +297,15 @@ export function AppShell({ children }: PropsWithChildren) {
           <View style={styles.profileRow}>
             <View style={[styles.avatar, { backgroundColor: colors['brand-subtle'] }]}>
               <AppText variant="caption" tone="brand">
-                AL
+                {initials}
               </AppText>
             </View>
             <View style={styles.profileMeta}>
               <AppText variant="label" numberOfLines={1}>
-                Alberto
+                {displayName}
               </AppText>
               <AppText variant="caption" tone="tertiary" numberOfLines={1}>
-                Sin sesión (Fase 3)
+                {subtitle}
               </AppText>
             </View>
           </View>

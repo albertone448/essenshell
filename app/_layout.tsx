@@ -1,20 +1,29 @@
 import { useFonts } from 'expo-font';
-import { Slot } from 'expo-router';
+import { Slot, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AuthProvider, useAuth } from '@/core/auth';
 import { AppShell } from '@/core/navigation';
 import { ModulesProvider, useModules } from '@/core/settings';
 import { ThemeProvider, useTheme } from '@/core/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
+const AUTH_ROUTES = new Set(['/login', '/recover']);
+
 function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
+  const pathname = usePathname();
+  const router = useRouter();
   const { isDark, isHydrated: themeHydrated } = useTheme();
+  const { isHydrated: authHydrated, isAuthenticated, needsOnboarding, isRecoveryFlow } = useAuth();
   const { isHydrated: modulesHydrated } = useModules();
-  const isReady = fontsReady && themeHydrated && modulesHydrated;
+
+  const isReady = fontsReady && themeHydrated && authHydrated && modulesHydrated;
+  const isAuthRoute = AUTH_ROUTES.has(pathname);
+  const isOnboardingRoute = pathname === '/onboarding';
 
   useEffect(() => {
     if (isReady) {
@@ -22,16 +31,58 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
     }
   }, [isReady]);
 
+  useEffect(() => {
+    if (!isReady) {
+      return;
+    }
+
+    if (!isAuthenticated) {
+      if (!isAuthRoute) {
+        router.replace('/login');
+      }
+      return;
+    }
+
+    if (isRecoveryFlow) {
+      return;
+    }
+
+    if (needsOnboarding) {
+      if (!isOnboardingRoute) {
+        router.replace('/onboarding');
+      }
+      return;
+    }
+
+    if (isAuthRoute || isOnboardingRoute) {
+      router.replace('/');
+    }
+  }, [
+    isReady,
+    isAuthenticated,
+    isRecoveryFlow,
+    needsOnboarding,
+    isAuthRoute,
+    isOnboardingRoute,
+    router,
+  ]);
+
   if (!isReady) {
     return null;
   }
 
+  const showShell = isAuthenticated && !isAuthRoute && !isOnboardingRoute && !isRecoveryFlow;
+
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <AppShell>
+      {showShell ? (
+        <AppShell>
+          <Slot />
+        </AppShell>
+      ) : (
         <Slot />
-      </AppShell>
+      )}
     </>
   );
 }
@@ -49,9 +100,11 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <ModulesProvider>
-          <RootNavigator fontsReady={fontsReady} />
-        </ModulesProvider>
+        <AuthProvider>
+          <ModulesProvider>
+            <RootNavigator fontsReady={fontsReady} />
+          </ModulesProvider>
+        </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
