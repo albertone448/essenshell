@@ -1,16 +1,26 @@
 import { useRouter } from 'expo-router';
 import {
   AlertTriangle,
+  Check,
+  ExternalLink,
   KeyRound,
   LayoutGrid,
   LogOut,
   MessageSquare,
+  RefreshCw,
+  Send,
+  Unlink,
   User,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { maskEmail, updateCurrentUserPassword, useAuth, validatePassword } from '@/core/auth';
+import {
+  createTelegramLinkCode,
+  sendTelegramTestMessage,
+  unlinkTelegramAccount,
+} from '@/core/notifications';
 import { useModules } from '@/core/settings/ModulesProvider';
 import { type ThemePreference, tokens, useTheme } from '@/core/theme';
 import { AppText, Button, ScreenContainer, StatusBadge, SurfaceCard, TextField } from '@/shared/ui';
@@ -25,8 +35,15 @@ const APPEARANCE_OPTIONS: { value: ThemePreference; label: string }[] = [
 export function SettingsScreen() {
   const router = useRouter();
   const { preference, setPreference, colors } = useTheme();
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, refreshProfile, signOut } = useAuth();
   const { activeModules } = useModules();
+
+  const [telegramBusy, setTelegramBusy] = useState(false);
+  const [telegramMessage, setTelegramMessage] = useState<{
+    tone: 'success' | 'error' | 'info';
+    text: string;
+  } | null>(null);
+  const [pendingLinkUrl, setPendingLinkUrl] = useState<string | null>(null);
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -35,12 +52,96 @@ export function SettingsScreen() {
   const [updatingPassword, setUpdatingPassword] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
+  const isTelegramLinked = Boolean(profile?.telegram_chat_id);
+
   const activeCountLabel =
     activeModules.length === 0
       ? 'Sin activos'
       : activeModules.length === 1
         ? '1 activo'
         : `${activeModules.length} activos`;
+
+  const handleLinkTelegram = async () => {
+    setTelegramMessage(null);
+    setTelegramBusy(true);
+    try {
+      const { data, error } = await createTelegramLinkCode();
+      if (error || !data) {
+        setTelegramMessage({
+          tone: 'error',
+          text: error ?? 'No pudimos generar el enlace de vinculación.',
+        });
+        return;
+      }
+
+      setPendingLinkUrl(data.linkUrl);
+      setTelegramMessage({
+        tone: 'info',
+        text: 'Abrimos Telegram. Toca "Iniciar" en @essenshell_bot y luego pulsa "Actualizar estado".',
+      });
+
+      const canOpen = await Linking.canOpenURL(data.linkUrl);
+      if (canOpen) {
+        await Linking.openURL(data.linkUrl);
+      }
+    } catch {
+      setTelegramMessage({
+        tone: 'error',
+        text: 'No pudimos abrir Telegram. Intenta de nuevo.',
+      });
+    } finally {
+      setTelegramBusy(false);
+    }
+  };
+
+  const handleRefreshTelegramStatus = async () => {
+    setTelegramBusy(true);
+    try {
+      await refreshProfile();
+      setTelegramMessage(null);
+      setPendingLinkUrl(null);
+    } finally {
+      setTelegramBusy(false);
+    }
+  };
+
+  const handleSendTest = async () => {
+    setTelegramMessage(null);
+    setTelegramBusy(true);
+    try {
+      const { error } = await sendTelegramTestMessage();
+      if (error) {
+        setTelegramMessage({ tone: 'error', text: error });
+        return;
+      }
+      setTelegramMessage({
+        tone: 'success',
+        text: 'Listo. Enviamos un mensaje de prueba a tu chat de Telegram.',
+      });
+    } finally {
+      setTelegramBusy(false);
+    }
+  };
+
+  const handleUnlinkTelegram = async () => {
+    setTelegramMessage(null);
+    setTelegramBusy(true);
+    try {
+      const { error } = await unlinkTelegramAccount();
+      if (error) {
+        setTelegramMessage({ tone: 'error', text: error });
+        return;
+      }
+      setPendingLinkUrl(null);
+      await refreshProfile();
+      setTelegramMessage({
+        tone: 'info',
+        text: 'Tu chat de Telegram quedó desvinculado.',
+      });
+    } finally {
+      setTelegramBusy(false);
+    }
+  };
 
   const handlePasswordChange = async () => {
     setPasswordError(null);
@@ -97,28 +198,121 @@ export function SettingsScreen() {
               />
               <AppText variant="title-3">Telegram</AppText>
             </View>
-            <StatusBadge
-              variant="warning"
-              label="Sin vincular"
-              icon={
-                <AlertTriangle
-                  size={tokens.icon.size.sm}
-                  strokeWidth={tokens.icon.strokeWidth}
-                  color={colors.warning}
-                />
-              }
-            />
+            {isTelegramLinked ? (
+              <StatusBadge
+                variant="success"
+                label="Vinculado"
+                icon={
+                  <Check
+                    size={tokens.icon.size.sm}
+                    strokeWidth={tokens.icon.strokeWidth}
+                    color={colors.success}
+                  />
+                }
+              />
+            ) : (
+              <StatusBadge
+                variant="warning"
+                label="Sin vincular"
+                icon={
+                  <AlertTriangle
+                    size={tokens.icon.size.sm}
+                    strokeWidth={tokens.icon.strokeWidth}
+                    color={colors.warning}
+                  />
+                }
+              />
+            )}
           </View>
 
           <AppText variant="body-sm" tone="secondary">
-            Vincula tu chat para recibir avisos donde sí los vas a ver.
+            {isTelegramLinked
+              ? 'Tu chat con @essenshell_bot está activo para recibir avisos.'
+              : 'Vincula tu chat para recibir avisos donde sí los vas a ver.'}
           </AppText>
 
-          <View style={styles.cardAction}>
-            <Button label="Vincular Telegram" variant="secondary" disabled />
-            <AppText variant="caption" tone="tertiary">
-              Disponible al conectar el bot en la Fase 4.
+          {telegramMessage ? (
+            <AppText
+              variant="body-sm"
+              tone={
+                telegramMessage.tone === 'error'
+                  ? 'error'
+                  : telegramMessage.tone === 'success'
+                    ? 'success'
+                    : 'info'
+              }
+              accessibilityLiveRegion="polite"
+            >
+              {telegramMessage.text}
             </AppText>
+          ) : null}
+
+          {pendingLinkUrl && !isTelegramLinked ? (
+            <AppText variant="caption" tone="tertiary" selectable>
+              {pendingLinkUrl}
+            </AppText>
+          ) : null}
+
+          <View style={styles.actionsRow}>
+            {isTelegramLinked ? (
+              <>
+                <Button
+                  label="Enviar mensaje de prueba"
+                  variant="primary"
+                  loading={telegramBusy}
+                  icon={
+                    <Send
+                      size={tokens.icon.size.sm}
+                      strokeWidth={tokens.icon.strokeWidth}
+                      color={colors['text-on-brand']}
+                    />
+                  }
+                  onPress={() => void handleSendTest()}
+                />
+                <Button
+                  label="Desvincular"
+                  variant="secondary"
+                  disabled={telegramBusy}
+                  icon={
+                    <Unlink
+                      size={tokens.icon.size.sm}
+                      strokeWidth={tokens.icon.strokeWidth}
+                      color={colors['text-primary']}
+                    />
+                  }
+                  onPress={() => void handleUnlinkTelegram()}
+                />
+              </>
+            ) : (
+              <>
+                <Button
+                  label="Vincular Telegram"
+                  variant="primary"
+                  loading={telegramBusy}
+                  icon={
+                    <ExternalLink
+                      size={tokens.icon.size.sm}
+                      strokeWidth={tokens.icon.strokeWidth}
+                      color={colors['text-on-brand']}
+                    />
+                  }
+                  onPress={() => void handleLinkTelegram()}
+                />
+                <Button
+                  label="Actualizar estado"
+                  variant="secondary"
+                  disabled={telegramBusy}
+                  icon={
+                    <RefreshCw
+                      size={tokens.icon.size.sm}
+                      strokeWidth={tokens.icon.strokeWidth}
+                      color={colors['text-primary']}
+                    />
+                  }
+                  onPress={() => void handleRefreshTelegramStatus()}
+                />
+              </>
+            )}
           </View>
         </SurfaceCard>
 
@@ -193,7 +387,7 @@ export function SettingsScreen() {
             Sigue la preferencia del sistema por defecto o fija el tema manualmente.
           </AppText>
 
-          <View style={styles.appearanceRow}>
+          <View style={styles.actionsRow}>
             {APPEARANCE_OPTIONS.map((option) => (
               <Button
                 key={option.value}
@@ -316,7 +510,7 @@ const styles = StyleSheet.create({
     gap: tokens.space['2'],
     paddingTop: tokens.space['1'],
   },
-  appearanceRow: {
+  actionsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: tokens.space['2'],
