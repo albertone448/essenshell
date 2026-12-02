@@ -1,6 +1,146 @@
+import rrulePkg from 'npm:rrule@2.8.1';
+
 import { jsonResponse } from '../_shared/cors.ts';
 import { createAdminClient } from '../_shared/supabaseAdmin.ts';
-import { safeEqual } from '../_shared/telegram.ts';
+import {
+  escapeTelegramHtml,
+  safeEqual,
+  sendModuleTelegramNotification,
+} from '../_shared/telegram.ts';
+
+const { RRule } = rrulePkg;
+
+const HORIZON_DAYS = 90;
+const SKIP_REASONS = new Set([
+  'module_disabled',
+  'module_muted',
+  'notifications_paused',
+  'telegram_not_linked',
+]);
+
+const WEEKDAYS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MONTHS_ES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function isoDateToUtcMidnight(isoDate: string): Date {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
+}
+
+function toIsoDateUtc(date: Date): string {
+  return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}`;
+}
+
+function addDays(isoDate: string, days: number): string {
+  const d = isoDateToUtcMidnight(isoDate);
+  d.setUTCDate(d.getUTCDate() + days);
+  return toIsoDateUtc(d);
+}
+
+function getTodayInTimezone(timezone: string, now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone || 'America/Costa_Rica',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+
+  const year = parts.find((p) => p.type === 'year')?.value ?? '2026';
+  const month = parts.find((p) => p.type === 'month')?.value ?? '01';
+  const day = parts.find((p) => p.type === 'day')?.value ?? '01';
+  return `${year}-${month}-${day}`;
+}
+
+function formatTime12hEs(time: string | null): string | null {
+  if (!time) return null;
+  const match = /^(\d{1,2}):(\d{2})/.exec(time);
+  if (!match) return null;
+  const h24 = Number(match[1]);
+  const m = match[2];
+  const period = h24 >= 12 ? 'p. m.' : 'a. m.';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${m} ${period}`;
+}
+
+function formatDateWordsEs(isoDate: string, todayIso: string): string {
+  if (isoDate === todayIso) return 'Hoy';
+  if (isoDate === addDays(todayIso, 1)) return 'Mañana';
+  const d = isoDateToUtcMidnight(isoDate);
+  return `${WEEKDAYS_ES[d.getUTCDay()]} ${d.getUTCDate()} de ${MONTHS_ES[d.getUTCMonth()]}`;
+}
+
+function zonedDateTimeToUtc(isoDate: string, hhmm: string, timezone: string): Date {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const [hour, minute] = hhmm.slice(0, 5).split(':').map(Number);
+  const targetUtcMs = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const tz = timezone || 'America/Costa_Rica';
+
+  const getOffsetMs = (instant: Date): number => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(instant);
+
+    const y = Number(parts.find((p) => p.type === 'year')?.value);
+    const mo = Number(parts.find((p) => p.type === 'month')?.value);
+    const d = Number(parts.find((p) => p.type === 'day')?.value);
+    const h = Number(parts.find((p) => p.type === 'hour')?.value);
+    const mi = Number(parts.find((p) => p.type === 'minute')?.value);
+    const s = Number(parts.find((p) => p.type === 'second')?.value);
+
+    return Date.UTC(y, mo - 1, d, h, mi, s, 0) - instant.getTime();
+  };
+
+  const firstGuess = new Date(targetUtcMs - getOffsetMs(new Date(targetUtcMs)));
+  return new Date(targetUtcMs - getOffsetMs(firstGuess));
+}
+
+interface AlertConfig {
+  unit: 'minutes' | 'hours' | 'days';
+  value: number;
+  at_time: string | null;
+}
+
+function computeFireAt(
+  dueDate: string,
+  dueTime: string | null,
+  alert: AlertConfig,
+  timezone: string,
+  defaultAlertTime: string,
+): Date {
+  const fallback = defaultAlertTime.slice(0, 5) || '07:00';
+  if (alert.unit === 'days') {
+    const targetDate = addDays(dueDate, -alert.value);
+    const fireTime = alert.at_time ? alert.at_time.slice(0, 5) : fallback;
+    return zonedDateTimeToUtc(targetDate, fireTime, timezone);
+  }
+  const anchorTime = dueTime ? dueTime.slice(0, 5) : fallback;
+  const anchorUtc = zonedDateTimeToUtc(dueDate, anchorTime, timezone);
+  const deltaMs = alert.unit === 'hours' ? alert.value * 3_600_000 : alert.value * 60_000;
+  return new Date(anchorUtc.getTime() - deltaMs);
+}
 
 Deno.serve(async (req) => {
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -16,20 +156,273 @@ Deno.serve(async (req) => {
 
   try {
     const admin = createAdminClient();
-    const { count, error } = await admin
-      .from('profiles')
-      .select('id', { count: 'exact', head: true });
+    const nowIso = new Date().toISOString();
 
-    if (error) {
+    // Load user timezone/default_alert_time map (also serves as DB heartbeat)
+    const { data: profiles, error: profilesError } = await admin
+      .from('profiles')
+      .select('id, timezone, default_alert_time');
+
+    if (profilesError) {
       return jsonResponse({ ok: false, error: 'Database heartbeat failed.' }, 500);
+    }
+
+    const profileMap = new Map<string, { timezone: string; defaultAlertTime: string }>();
+    for (const p of profiles ?? []) {
+      profileMap.set(p.id, {
+        timezone: p.timezone || 'America/Costa_Rica',
+        defaultAlertTime: (p.default_alert_time || '07:00:00').slice(0, 5),
+      });
+    }
+
+    // 1. Dispatch due OnTrack alerts (atomic claim per alert)
+    let alertsSent = 0;
+    let alertsSkipped = 0;
+    let alertsFailed = 0;
+
+    const { data: dueAlerts } = await admin
+      .from('ontrack_alerts')
+      .select('id, user_id, item_id, fire_at')
+      .eq('status', 'pending')
+      .lte('fire_at', nowIso)
+      .order('fire_at', { ascending: true })
+      .limit(50);
+
+    for (const alert of dueAlerts ?? []) {
+      // Atomic claim prevents duplicate sends if two cron runs overlap
+      const { data: claimed } = await admin
+        .from('ontrack_alerts')
+        .update({ status: 'sent', sent_at: nowIso })
+        .eq('id', alert.id)
+        .eq('status', 'pending')
+        .select('id')
+        .maybeSingle();
+
+      if (!claimed) {
+        continue;
+      }
+
+      const { data: item } = await admin
+        .from('ontrack_items')
+        .select('id, kind, title, due_date, due_time, status, type_id, notes')
+        .eq('id', alert.item_id)
+        .maybeSingle();
+
+      if (!item || item.status !== 'pending') {
+        await admin.from('ontrack_alerts').update({ status: 'cancelled' }).eq('id', alert.id);
+        alertsSkipped += 1;
+        continue;
+      }
+
+      let typeName: string | null = null;
+      if (item.type_id) {
+        const { data: typeRow } = await admin
+          .from('ontrack_types')
+          .select('name')
+          .eq('id', item.type_id)
+          .maybeSingle();
+        typeName = typeRow?.name ?? null;
+      }
+
+      const userPref = profileMap.get(alert.user_id) ?? {
+        timezone: 'America/Costa_Rica',
+        defaultAlertTime: '07:00',
+      };
+      const todayIso = getTodayInTimezone(userPref.timezone);
+
+      const details: string[] = [];
+      if (item.due_date) {
+        details.push(formatDateWordsEs(item.due_date, todayIso));
+      }
+      const timeLabel = formatTime12hEs(item.due_time);
+      if (timeLabel) {
+        details.push(timeLabel);
+      }
+      if (typeName) {
+        details.push(typeName);
+      }
+
+      const bodyLines = [escapeTelegramHtml(details.join(' · ') || 'Recordatorio')];
+      if (item.notes) {
+        bodyLines.push(escapeTelegramHtml(item.notes.slice(0, 200)));
+      }
+
+      const replyMarkup =
+        item.kind === 'task'
+          ? {
+              inline_keyboard: [
+                [
+                  { text: '✓ Hecho', callback_data: `ot:done:${item.id}` },
+                  { text: 'Omitir', callback_data: `ot:omit:${item.id}` },
+                ],
+              ],
+            }
+          : undefined;
+
+      const delivery = await sendModuleTelegramNotification({
+        admin,
+        userId: alert.user_id,
+        moduleId: 'ontrack',
+        moduleTag: 'OnTrack',
+        title: item.title,
+        body: bodyLines.join('\n'),
+        replyMarkup,
+      });
+
+      if (delivery.sent) {
+        if (delivery.messageId) {
+          await admin
+            .from('ontrack_alerts')
+            .update({ telegram_message_id: delivery.messageId })
+            .eq('id', alert.id);
+        }
+        alertsSent += 1;
+      } else if (delivery.reason && SKIP_REASONS.has(delivery.reason)) {
+        // Missed alerts while disabled/muted are intentionally dropped, never queued for later flood
+        await admin
+          .from('ontrack_alerts')
+          .update({ status: 'cancelled', error_message: delivery.reason })
+          .eq('id', alert.id);
+        alertsSkipped += 1;
+      } else {
+        await admin
+          .from('ontrack_alerts')
+          .update({ status: 'failed', error_message: delivery.reason ?? 'Unknown Telegram error' })
+          .eq('id', alert.id);
+        alertsFailed += 1;
+      }
+    }
+
+    // 2. Expire past daily tasks per user timezone
+    let dailyExpired = 0;
+    for (const [userId, pref] of profileMap.entries()) {
+      const todayIso = getTodayInTimezone(pref.timezone);
+      const { data: expiredRows } = await admin
+        .from('ontrack_items')
+        .update({ status: 'expired' })
+        .eq('user_id', userId)
+        .eq('kind', 'task')
+        .eq('is_daily', true)
+        .eq('status', 'pending')
+        .lt('due_date', todayIso)
+        .select('id');
+
+      if (expiredRows && expiredRows.length > 0) {
+        dailyExpired += expiredRows.length;
+        await admin
+          .from('ontrack_alerts')
+          .update({ status: 'cancelled' })
+          .in(
+            'item_id',
+            expiredRows.map((r) => r.id),
+          )
+          .eq('status', 'pending');
+      }
+    }
+
+    // 3. Extend 90-day materialization horizon for active series
+    let occurrencesAdded = 0;
+    const { data: allSeries } = await admin.from('ontrack_series').select('*');
+
+    for (const series of allSeries ?? []) {
+      const pref = profileMap.get(series.user_id) ?? {
+        timezone: 'America/Costa_Rica',
+        defaultAlertTime: '07:00',
+      };
+      const todayIso = getTodayInTimezone(pref.timezone);
+      const targetUntil = addDays(todayIso, HORIZON_DAYS);
+
+      if (series.materialized_until && series.materialized_until >= targetUntil) {
+        continue;
+      }
+
+      const expandFrom = series.materialized_until
+        ? addDays(series.materialized_until, 1)
+        : todayIso;
+
+      try {
+        const parsed = RRule.parseString(series.rrule);
+        parsed.dtstart = isoDateToUtcMidnight(series.dtstart);
+        const rule = new RRule(parsed);
+        const dates = rule
+          .between(isoDateToUtcMidnight(expandFrom), isoDateToUtcMidnight(targetUntil), true)
+          .map(toIsoDateUtc);
+
+        if (dates.length > 0) {
+          const itemRows = dates.map((occDate) => ({
+            user_id: series.user_id,
+            series_id: series.id,
+            occurrence_date: occDate,
+            kind: series.kind,
+            title: series.title,
+            notes: series.notes,
+            type_id: series.type_id,
+            due_date: occDate,
+            due_time: series.due_time,
+            alerts_config: series.alerts_config ?? [],
+            cadence: series.cadence,
+            is_daily: series.is_daily,
+            status: 'pending',
+          }));
+
+          const { data: inserted } = await admin
+            .from('ontrack_items')
+            .upsert(itemRows, { onConflict: 'series_id,occurrence_date', ignoreDuplicates: true })
+            .select('id, due_date, due_time');
+
+          const alertsConfig = (series.alerts_config ?? []) as AlertConfig[];
+          const nowMs = Date.now();
+          const newAlerts = (inserted ?? []).flatMap((itemRow) => {
+            if (!itemRow.due_date) return [];
+            return alertsConfig
+              .map((cfg) => {
+                const fireAt = computeFireAt(
+                  itemRow.due_date,
+                  itemRow.due_time,
+                  cfg,
+                  pref.timezone,
+                  pref.defaultAlertTime,
+                );
+                return {
+                  user_id: series.user_id,
+                  item_id: itemRow.id,
+                  offset_unit: cfg.unit,
+                  offset_value: cfg.value,
+                  at_time: cfg.at_time ? `${cfg.at_time.slice(0, 5)}:00` : null,
+                  fire_at: fireAt.toISOString(),
+                  status: 'pending',
+                };
+              })
+              .filter((a) => Date.parse(a.fire_at) > nowMs);
+          });
+
+          if (newAlerts.length > 0) {
+            await admin.from('ontrack_alerts').insert(newAlerts);
+          }
+
+          occurrencesAdded += (inserted ?? []).length;
+        }
+
+        await admin
+          .from('ontrack_series')
+          .update({ materialized_until: targetUntil })
+          .eq('id', series.id);
+      } catch {
+        // Skip malformed series without breaking other users' cron execution
+      }
     }
 
     return jsonResponse({
       ok: true,
-      timestamp: new Date().toISOString(),
-      profilesCount: count ?? 0,
+      timestamp: nowIso,
+      profilesCount: profileMap.size,
+      alertsSent,
+      alertsSkipped,
+      alertsFailed,
+      dailyExpired,
+      occurrencesAdded,
     });
   } catch {
-    return jsonResponse({ ok: false, error: 'Unexpected heartbeat error.' }, 500);
+    return jsonResponse({ ok: false, error: 'Unexpected cron error.' }, 500);
   }
 });

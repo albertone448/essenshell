@@ -3,6 +3,8 @@ export interface ProfileRow {
   username: string | null;
   display_name: string | null;
   timezone: string;
+  default_alert_time: string;
+  notifications_enabled: boolean;
   onboarding_completed_at: string | null;
   telegram_chat_id: number | null;
   telegram_linked_at: string | null;
@@ -15,6 +17,7 @@ export interface UserModuleRow {
   module_id: string;
   enabled: boolean;
   position: number;
+  notifications_muted: boolean;
   created_at: string;
   updated_at: string;
 }

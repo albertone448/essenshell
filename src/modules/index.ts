@@ -7,6 +7,14 @@ export {
   moveModulePosition,
   reconcileModulePreferences,
   toggleModuleEnabled,
+  toggleModuleNotificationsMuted,
 } from './moduleState';
 export { getAllModules, getModuleById, MODULE_REGISTRY } from './registry';
-export type { ModuleDefinition, ResolvedModule, UserModulePreference } from './types';
+export type {
+  ModuleDefinition,
+  ModuleHomeSummary,
+  ModuleIconComponent,
+  ModuleIconProps,
+  ResolvedModule,
+  UserModulePreference,
+} from './types';

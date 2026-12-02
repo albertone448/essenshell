@@ -29,10 +29,10 @@ describe('moduleState', () => {
 
   it('builds default preferences with all modules enabled in registry order', () => {
     expect(buildDefaultPreferences(registry)).toEqual([
-      { moduleId: 'alpha', enabled: true, position: 0 },
-      { moduleId: 'beta', enabled: true, position: 1 },
-      { moduleId: 'gamma', enabled: true, position: 2 },
-      { moduleId: 'delta', enabled: true, position: 3 },
+      { moduleId: 'alpha', enabled: true, position: 0, notificationsMuted: false },
+      { moduleId: 'beta', enabled: true, position: 1, notificationsMuted: false },
+      { moduleId: 'gamma', enabled: true, position: 2, notificationsMuted: false },
+      { moduleId: 'delta', enabled: true, position: 3, notificationsMuted: false },
     ]);
   });
 

@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from 'expo-router';
-import { Home, type LucideIcon, Settings } from 'lucide-react-native';
+import { Home, Settings } from 'lucide-react-native';
 import { type PropsWithChildren, useState } from 'react';
 import {
   Pressable,
@@ -20,13 +20,14 @@ import {
 } from '@/core/navigation/navigationUtils';
 import { useModules } from '@/core/settings/ModulesProvider';
 import { tokens, useTheme } from '@/core/theme';
+import { type ModuleIconComponent } from '@/modules';
 import { AppText } from '@/shared/ui';
 
 interface NavItemProps {
   mode: NavigationMode;
   label: string;
   shortLabel?: string;
-  icon: LucideIcon;
+  icon: ModuleIconComponent;
   active: boolean;
   onPress: () => void;
 }

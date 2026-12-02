@@ -19,6 +19,7 @@ import {
   reconcileModulePreferences,
   type ResolvedModule,
   toggleModuleEnabled,
+  toggleModuleNotificationsMuted,
   type UserModulePreference,
 } from '@/modules';
 
@@ -28,6 +29,7 @@ export interface ModulesContextValue {
   favoriteModules: ResolvedModule[];
   isHydrated: boolean;
   toggleModule: (moduleId: string, enabled: boolean) => void;
+  toggleModuleNotifications: (moduleId: string, muted: boolean) => void;
   moveModule: (moduleId: string, direction: 'up' | 'down') => void;
   saveInitialSelection: (selectedIds: string[]) => Promise<{ error: string | null }>;
 }
@@ -55,7 +57,7 @@ export function ModulesProvider({ children }: PropsWithChildren) {
       try {
         const { data, error } = await supabase
           .from('user_modules')
-          .select('module_id, enabled, position')
+          .select('module_id, enabled, position, notifications_muted')
           .eq('user_id', userId)
           .order('position', { ascending: true });
 
@@ -64,12 +66,16 @@ export function ModulesProvider({ children }: PropsWithChildren) {
         }
 
         if (!error && Array.isArray(data) && data.length > 0) {
-          const rows = data as Pick<UserModuleRow, 'module_id' | 'enabled' | 'position'>[];
+          const rows = data as Pick<
+            UserModuleRow,
+            'module_id' | 'enabled' | 'position' | 'notifications_muted'
+          >[];
           setPreferences(
             rows.map((row) => ({
               moduleId: row.module_id,
               enabled: row.enabled,
               position: row.position,
+              notificationsMuted: Boolean(row.notifications_muted),
             })),
           );
         } else if (!error) {
@@ -79,6 +85,7 @@ export function ModulesProvider({ children }: PropsWithChildren) {
               moduleId: mod.id,
               enabled: false,
               position,
+              notificationsMuted: false,
             })),
           );
         }
@@ -129,6 +136,7 @@ export function ModulesProvider({ children }: PropsWithChildren) {
         module_id: pref.moduleId,
         enabled: pref.enabled,
         position: pref.position,
+        notifications_muted: Boolean(pref.notificationsMuted),
       }));
 
       const { error } = await supabase
@@ -147,6 +155,15 @@ export function ModulesProvider({ children }: PropsWithChildren) {
   const toggleModule = useCallback(
     (moduleId: string, enabled: boolean) => {
       const next = toggleModuleEnabled(modules, moduleId, enabled);
+      setPreferences(next);
+      void upsertPreferencesToSupabase(next);
+    },
+    [modules, upsertPreferencesToSupabase],
+  );
+
+  const toggleModuleNotifications = useCallback(
+    (moduleId: string, muted: boolean) => {
+      const next = toggleModuleNotificationsMuted(modules, moduleId, muted);
       setPreferences(next);
       void upsertPreferencesToSupabase(next);
     },
@@ -194,6 +211,7 @@ export function ModulesProvider({ children }: PropsWithChildren) {
       favoriteModules,
       isHydrated,
       toggleModule,
+      toggleModuleNotifications,
       moveModule,
       saveInitialSelection,
     }),
@@ -203,6 +221,7 @@ export function ModulesProvider({ children }: PropsWithChildren) {
       favoriteModules,
       isHydrated,
       toggleModule,
+      toggleModuleNotifications,
       moveModule,
       saveInitialSelection,
     ],

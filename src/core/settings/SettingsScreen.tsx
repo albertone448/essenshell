@@ -1,7 +1,10 @@
 import { useRouter } from 'expo-router';
 import {
   AlertTriangle,
+  Bell,
+  BellOff,
   Check,
+  Clock,
   ExternalLink,
   KeyRound,
   LayoutGrid,
@@ -13,7 +16,7 @@ import {
   User,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, Switch, View } from 'react-native';
 
 import { changePasswordWithCurrent, maskEmail, useAuth, validatePasswordChange } from '@/core/auth';
 import {
@@ -22,8 +25,18 @@ import {
   unlinkTelegramAccount,
 } from '@/core/notifications';
 import { useModules } from '@/core/settings/ModulesProvider';
+import { isSupabaseConfigured, supabase } from '@/core/supabase';
 import { type ThemePreference, tokens, useTheme } from '@/core/theme';
-import { AppText, Button, ScreenContainer, StatusBadge, SurfaceCard, TextField } from '@/shared/ui';
+import { formatTime12hEs, normalizeTimeHHMM } from '@/modules/ontrack/utils/dateUtils';
+import {
+  AppText,
+  Button,
+  ScreenContainer,
+  StatusBadge,
+  SurfaceCard,
+  TextField,
+  TimePickerField,
+} from '@/shared/ui';
 
 const APPEARANCE_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'Sistema' },
@@ -31,12 +44,31 @@ const APPEARANCE_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'dark', label: 'Oscuro' },
 ];
 
+const ALERT_TIME_PRESETS = ['06:00', '07:00', '08:00', '09:00'];
+
+function detectDeviceTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Costa_Rica';
+  } catch {
+    return 'America/Costa_Rica';
+  }
+}
+
+function isValidIanaTimezone(tz: string): boolean {
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Shell settings screen grouping Telegram, profile, modules, appearance, password, and sign-out. */
 export function SettingsScreen() {
   const router = useRouter();
   const { preference, setPreference, colors } = useTheme();
   const { user, profile, refreshProfile, signOut } = useAuth();
-  const { activeModules } = useModules();
+  const { activeModules, toggleModuleNotifications } = useModules();
 
   const [telegramBusy, setTelegramBusy] = useState(false);
   const [telegramMessage, setTelegramMessage] = useState<{
@@ -44,6 +76,21 @@ export function SettingsScreen() {
     text: string;
   } | null>(null);
   const [pendingLinkUrl, setPendingLinkUrl] = useState<string | null>(null);
+
+  const [isEditingSchedule, setIsEditingSchedule] = useState(false);
+  const [notificationsDraft, setNotificationsDraft] = useState<boolean | null>(null);
+  const [timezoneDraft, setTimezoneDraft] = useState<string | null>(null);
+  const [alertTimeDraft, setAlertTimeDraft] = useState<string | null>(null);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const [scheduleFeedback, setScheduleFeedback] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const notificationsEnabled = notificationsDraft ?? profile?.notifications_enabled ?? true;
+  const timezoneInput = timezoneDraft ?? (profile?.timezone || 'America/Costa_Rica');
+  const alertTimeInput =
+    alertTimeDraft ?? normalizeTimeHHMM(profile?.default_alert_time) ?? '07:00';
 
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -142,6 +189,79 @@ export function SettingsScreen() {
       });
     } finally {
       setTelegramBusy(false);
+    }
+  };
+
+  const handleToggleGlobalNotifications = async (enabled: boolean) => {
+    setNotificationsDraft(enabled);
+    setScheduleFeedback(null);
+    if (!user || !isSupabaseConfigured) {
+      return;
+    }
+    const { error } = await supabase
+      .from('profiles')
+      .update({ notifications_enabled: enabled })
+      .eq('id', user.id);
+
+    if (error) {
+      setNotificationsDraft(null);
+      setScheduleFeedback({ tone: 'error', text: 'No pudimos actualizar la preferencia.' });
+      return;
+    }
+    await refreshProfile();
+    setNotificationsDraft(null);
+  };
+
+  const handleSaveSchedule = async () => {
+    setScheduleFeedback(null);
+    const trimmedTz = timezoneInput.trim();
+    if (!isValidIanaTimezone(trimmedTz)) {
+      setScheduleFeedback({
+        tone: 'error',
+        text: 'Zona horaria no válida. Usa formato IANA, por ejemplo America/Costa_Rica.',
+      });
+      return;
+    }
+
+    const normalizedTime = normalizeTimeHHMM(alertTimeInput);
+    if (!normalizedTime) {
+      setScheduleFeedback({
+        tone: 'error',
+        text: 'Escribe la hora en formato 24h HH:mm, por ejemplo 07:00.',
+      });
+      return;
+    }
+
+    if (!user || !isSupabaseConfigured) {
+      return;
+    }
+
+    setSavingSchedule(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          timezone: trimmedTz,
+          default_alert_time: `${normalizedTime}:00`,
+        })
+        .eq('id', user.id);
+
+      if (error) {
+        setScheduleFeedback({ tone: 'error', text: 'No pudimos guardar tu horario.' });
+        return;
+      }
+
+      await supabase.rpc('ontrack_recalculate_pending_alerts');
+      await refreshProfile();
+      setTimezoneDraft(null);
+      setAlertTimeDraft(null);
+      setIsEditingSchedule(false);
+      setScheduleFeedback({
+        tone: 'success',
+        text: `Listo. Avisos estándar a las ${formatTime12hEs(normalizedTime)} (${trimmedTz}).`,
+      });
+    } finally {
+      setSavingSchedule(false);
     }
   };
 
@@ -332,6 +452,197 @@ export function SettingsScreen() {
               </>
             )}
           </View>
+        </SurfaceCard>
+
+        <SurfaceCard style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.titleRow}>
+              <Clock
+                size={tokens.icon.size.md}
+                strokeWidth={tokens.icon.strokeWidth}
+                color={colors['brand-text']}
+              />
+              <AppText variant="title-3">Avisos y horario</AppText>
+            </View>
+            <StatusBadge
+              variant={notificationsEnabled ? 'success' : 'neutral'}
+              label={notificationsEnabled ? 'Activos' : 'Pausados'}
+            />
+          </View>
+
+          {isEditingSchedule ? (
+            <>
+              <View style={styles.toggleRow}>
+                <View style={styles.toggleCopy}>
+                  <AppText variant="label">Avisos de módulos por Telegram</AppText>
+                  <AppText variant="body-sm" tone="secondary">
+                    Control global para pausar o reanudar todos los recordatorios.
+                  </AppText>
+                </View>
+                <Switch
+                  value={notificationsEnabled}
+                  onValueChange={(value) => void handleToggleGlobalNotifications(value)}
+                  trackColor={{ false: colors['border-subtle'], true: colors.brand }}
+                  thumbColor={colors['surface-raised']}
+                  accessibilityLabel="Activar avisos de módulos por Telegram"
+                />
+              </View>
+
+              {activeModules.length > 0 ? (
+                <View style={[styles.subSection, { borderTopColor: colors['border-subtle'] }]}>
+                  <AppText variant="caption" tone="tertiary">
+                    SILENCIAR POR MÓDULO
+                  </AppText>
+                  {activeModules.map((mod) => (
+                    <View key={mod.definition.id} style={styles.toggleRow}>
+                      <View style={styles.titleRow}>
+                        {mod.notificationsMuted ? (
+                          <BellOff
+                            size={tokens.icon.size.sm}
+                            strokeWidth={tokens.icon.strokeWidth}
+                            color={colors['text-tertiary']}
+                          />
+                        ) : (
+                          <Bell
+                            size={tokens.icon.size.sm}
+                            strokeWidth={tokens.icon.strokeWidth}
+                            color={colors['brand-text']}
+                          />
+                        )}
+                        <AppText variant="body-sm">{mod.definition.name}</AppText>
+                      </View>
+                      <Button
+                        label={mod.notificationsMuted ? 'Silenciado' : 'Activo'}
+                        variant={mod.notificationsMuted ? 'secondary' : 'primary'}
+                        onPress={() =>
+                          toggleModuleNotifications(mod.definition.id, !mod.notificationsMuted)
+                        }
+                      />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              <View style={[styles.subSection, { borderTopColor: colors['border-subtle'] }]}>
+                <TimePickerField
+                  label="Hora estándar de avisos"
+                  helperText="Se usa en avisos por días y elementos sin hora fija."
+                  value={alertTimeInput}
+                  allowClear={false}
+                  onChange={(value) => {
+                    if (value) {
+                      setAlertTimeDraft(value);
+                      setScheduleFeedback(null);
+                    }
+                  }}
+                />
+
+                <View style={styles.actionsRow}>
+                  {ALERT_TIME_PRESETS.map((preset) => (
+                    <Button
+                      key={preset}
+                      label={formatTime12hEs(preset) ?? preset}
+                      variant={
+                        normalizeTimeHHMM(alertTimeInput) === preset ? 'primary' : 'secondary'
+                      }
+                      onPress={() => {
+                        setAlertTimeDraft(preset);
+                        setScheduleFeedback(null);
+                      }}
+                    />
+                  ))}
+                </View>
+
+                <TextField
+                  label="Zona horaria (IANA)"
+                  placeholder="America/Costa_Rica"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  value={timezoneInput}
+                  onChangeText={(value) => {
+                    setTimezoneDraft(value);
+                    setScheduleFeedback(null);
+                  }}
+                />
+
+                {scheduleFeedback ? (
+                  <AppText
+                    variant="body-sm"
+                    tone={scheduleFeedback.tone === 'error' ? 'error' : 'success'}
+                    accessibilityLiveRegion="polite"
+                  >
+                    {scheduleFeedback.text}
+                  </AppText>
+                ) : null}
+
+                <View style={styles.actionsRow}>
+                  <Button
+                    label="Guardar horario"
+                    variant="primary"
+                    loading={savingSchedule}
+                    onPress={() => void handleSaveSchedule()}
+                  />
+                  <Button
+                    label="Usar zona del dispositivo"
+                    variant="secondary"
+                    disabled={savingSchedule}
+                    onPress={() => {
+                      setTimezoneDraft(detectDeviceTimezone());
+                      setScheduleFeedback(null);
+                    }}
+                  />
+                  <Button
+                    label="Cancelar"
+                    variant="secondary"
+                    disabled={savingSchedule}
+                    onPress={() => {
+                      setTimezoneDraft(null);
+                      setAlertTimeDraft(null);
+                      setScheduleFeedback(null);
+                      setIsEditingSchedule(false);
+                    }}
+                  />
+                </View>
+              </View>
+            </>
+          ) : (
+            <>
+              <AppText variant="body-sm" tone="secondary">
+                Hora estándar: {formatTime12hEs(alertTimeInput) ?? '7:00 a. m.'} · {timezoneInput}
+              </AppText>
+
+              {activeModules.some((m) => m.notificationsMuted) ? (
+                <AppText variant="caption" tone="tertiary">
+                  Silenciados:{' '}
+                  {activeModules
+                    .filter((m) => m.notificationsMuted)
+                    .map((m) => m.definition.name)
+                    .join(', ')}
+                </AppText>
+              ) : null}
+
+              {scheduleFeedback ? (
+                <AppText
+                  variant="body-sm"
+                  tone={scheduleFeedback.tone === 'error' ? 'error' : 'success'}
+                  accessibilityLiveRegion="polite"
+                >
+                  {scheduleFeedback.text}
+                </AppText>
+              ) : null}
+
+              <View style={styles.cardAction}>
+                <Button
+                  label="Configurar avisos y horario"
+                  variant="secondary"
+                  onPress={() => {
+                    setScheduleFeedback(null);
+                    setIsEditingSchedule(true);
+                  }}
+                />
+              </View>
+            </>
+          )}
         </SurfaceCard>
 
         <SurfaceCard style={styles.card}>
@@ -568,5 +879,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: tokens.space['2'],
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.space['3'],
+  },
+  toggleCopy: {
+    flex: 1,
+    gap: tokens.space['0.5'],
+  },
+  subSection: {
+    borderTopWidth: tokens.border.hairline,
+    paddingTop: tokens.space['3'],
+    gap: tokens.space['3'],
   },
 });

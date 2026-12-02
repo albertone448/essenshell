@@ -1,9 +1,8 @@
-import { exampleModule } from '@/modules/example';
-import { secondExampleModule } from '@/modules/example-second';
+import { ontrackModule } from '@/modules/ontrack';
 import { type ModuleDefinition } from '@/modules/types';
 
 /** Central typed registry of all modules compiled into Essenshell. */
-export const MODULE_REGISTRY: readonly ModuleDefinition[] = [exampleModule, secondExampleModule];
+export const MODULE_REGISTRY: readonly ModuleDefinition[] = [ontrackModule];
 
 /** Returns all registered modules in default registry order. */
 export function getAllModules(): readonly ModuleDefinition[] {

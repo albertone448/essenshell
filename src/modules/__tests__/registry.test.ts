@@ -1,9 +1,10 @@
 import { getAllModules, getModuleById, MODULE_REGISTRY } from '@/modules/registry';
 
 describe('module registry', () => {
-  it('registers at least two example modules with unique identifiers and routes', () => {
+  it('registers production modules with unique identifiers and routes', () => {
     const modules = getAllModules();
-    expect(modules.length).toBeGreaterThanOrEqual(2);
+    expect(modules.length).toBeGreaterThanOrEqual(1);
+    expect(getModuleById('ontrack')).toBeDefined();
 
     const ids = modules.map((item) => item.id);
     const routes = modules.map((item) => item.route);

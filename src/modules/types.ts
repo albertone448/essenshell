@@ -1,25 +1,41 @@
-import { type LucideIcon } from 'lucide-react-native';
 import { type ComponentType } from 'react';
+
+export interface ModuleIconProps {
+  size?: number;
+  color?: string;
+  strokeWidth?: number;
+}
+
+export type ModuleIconComponent = ComponentType<ModuleIconProps>;
+
+export interface ModuleHomeSummary {
+  text: string;
+  tone: 'default' | 'error' | 'muted';
+}
 
 export interface ModuleDefinition {
   id: string;
   name: string;
   shortName: string;
   description: string;
-  icon: LucideIcon;
+  icon: ModuleIconComponent;
   route: string;
   telegramTag: string;
   Screen: ComponentType;
+  /** Optional public summary interface displayed on the Home card. */
+  getHomeSummary?: () => Promise<ModuleHomeSummary>;
 }
 
 export interface UserModulePreference {
   moduleId: string;
   enabled: boolean;
   position: number;
+  notificationsMuted?: boolean;
 }
 
 export interface ResolvedModule {
   definition: ModuleDefinition;
   enabled: boolean;
   position: number;
+  notificationsMuted: boolean;
 }

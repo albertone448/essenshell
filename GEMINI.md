@@ -36,9 +36,9 @@ Nunca conviertas tus propias recomendaciones en CONFIRMADO. Cuando un cambio afe
 
 ## 4. Alcance actual
 
-Fase actual: **el shell (walking skeleton)**, definido en la sección "Alcance de la fase actual" de `Essenshell_Contexto_Gemini.md`: un shell vacío pero funcional de punta a punta (app, base de datos, funciones, Telegram, APK y web) antes del primer módulo.
+Fase actual: **Primer módulo — OnTrack (tareas, eventos y recordatorios)**, con el shell (Fases 0 a 6) ya completado y verificado.
 
-No implementes nada del módulo de tareas y eventos, ni el motor de repetición y avisos, ni los resúmenes de las tarjetas de Inicio, aunque estén documentados como contexto. No agregues funcionalidades fuera del alcance aunque parezcan útiles. Sigue el plan por fases del documento (Fase 0 a Fase 6), con su criterio de "listo cuando", sin saltar fases.
+Implementa únicamente lo confirmado para **OnTrack** en `docs/app-personal-definicion.md` (y sus integraciones directas con el shell: ícono personalizado, resumen de 1 línea en Inicio, horario/silenciado en Ajustes, cron de avisos y botón Hecho en Telegram). No agregues funcionalidades descartadas ni fuera del alcance del MVP.
 
 ## 5. Stack (CONFIRMADO)
 

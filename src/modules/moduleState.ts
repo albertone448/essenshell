@@ -12,6 +12,7 @@ function toNormalizedPreferences(items: readonly ResolvedModule[]): UserModulePr
     moduleId: item.definition.id,
     enabled: item.enabled,
     position: index,
+    notificationsMuted: item.notificationsMuted,
   }));
 }
 
@@ -23,6 +24,7 @@ export function buildDefaultPreferences(
     moduleId: moduleItem.id,
     enabled: true,
     position: index,
+    notificationsMuted: false,
   }));
 }
 
@@ -51,6 +53,7 @@ export function reconcileModulePreferences(
       definition,
       enabled: pref.enabled,
       position: resolvedStored.length,
+      notificationsMuted: Boolean(pref.notificationsMuted),
     });
   }
 
@@ -62,6 +65,7 @@ export function reconcileModulePreferences(
       definition: moduleItem,
       enabled: false,
       position: resolvedStored.length,
+      notificationsMuted: false,
     });
   }
 
@@ -135,4 +139,17 @@ export function moveModulePosition(
   reorderedActive[targetIndex] = currentItem;
 
   return toNormalizedPreferences([...reorderedActive, ...inactive]);
+}
+
+/** Toggles whether notifications are muted for a specific module. */
+export function toggleModuleNotificationsMuted(
+  resolved: readonly ResolvedModule[],
+  moduleId: string,
+  muted: boolean,
+): UserModulePreference[] {
+  return toNormalizedPreferences(
+    resolved.map((item) =>
+      item.definition.id === moduleId ? { ...item, notificationsMuted: muted } : item,
+    ),
+  );
 }

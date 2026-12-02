@@ -2,6 +2,15 @@ import { type SupabaseClient, type User } from 'npm:@supabase/supabase-js@2';
 
 export const TELEGRAM_BOT_USERNAME = 'essenshell_bot';
 
+export interface TelegramInlineButton {
+  text: string;
+  callback_data: string;
+}
+
+export interface TelegramReplyMarkup {
+  inline_keyboard: TelegramInlineButton[][];
+}
+
 function getBotToken(): string {
   const token = Deno.env.get('TELEGRAM_BOT_TOKEN');
   if (!token) {
@@ -44,21 +53,32 @@ export async function getAuthenticatedUser(
   return { user: data.user, error: null };
 }
 
-/** Sends a plain/HTML message through the Telegram Bot API. */
+/** Escapes special HTML characters for Telegram parse_mode=HTML. */
+export function escapeTelegramHtml(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+/** Sends a plain/HTML message (with optional inline keyboard) through the Telegram Bot API. */
 export async function sendTelegramMessage(
   chatId: number,
   text: string,
-): Promise<{ ok: boolean; error?: string }> {
+  replyMarkup?: TelegramReplyMarkup,
+): Promise<{ ok: boolean; messageId?: number; error?: string }> {
   const token = getBotToken();
+  const payload: Record<string, unknown> = {
+    chat_id: chatId,
+    text,
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
+  };
+  if (replyMarkup) {
+    payload.reply_markup = replyMarkup;
+  }
+
   const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text,
-      parse_mode: 'HTML',
-      disable_web_page_preview: true,
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (!response.ok) {
@@ -66,7 +86,46 @@ export async function sendTelegramMessage(
     return { ok: false, error: detail || `Telegram HTTP ${response.status}` };
   }
 
-  return { ok: true };
+  const json = (await response.json().catch(() => null)) as {
+    result?: { message_id?: number };
+  } | null;
+
+  return { ok: true, messageId: json?.result?.message_id };
+}
+
+/** Answers a Telegram callback_query so the client stops showing a loading spinner. */
+export async function answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void> {
+  const token = getBotToken();
+  await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      callback_query_id: callbackQueryId,
+      text,
+    }),
+  });
+}
+
+/** Edits an existing Telegram message text and optionally clears/replaces its inline keyboard. */
+export async function editTelegramMessage(
+  chatId: number,
+  messageId: number,
+  text: string,
+  replyMarkup?: TelegramReplyMarkup,
+): Promise<void> {
+  const token = getBotToken();
+  await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      message_id: messageId,
+      text,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+      reply_markup: replyMarkup ?? { inline_keyboard: [] },
+    }),
+  });
 }
 
 export interface ModuleNotificationInput {
@@ -76,18 +135,20 @@ export interface ModuleNotificationInput {
   moduleTag: string;
   title: string;
   body: string;
+  replyMarkup?: TelegramReplyMarkup;
 }
 
 /**
- * Core notification delivery service: verifies that the originating module is enabled
- * for the user before sending anything to Telegram.
+ * Core notification delivery service:
+ * verifies global notifications enabled, module enabled, module not muted, and Telegram linked
+ * before sending anything to Telegram.
  */
 export async function sendModuleTelegramNotification(
   input: ModuleNotificationInput,
-): Promise<{ sent: boolean; reason?: string }> {
+): Promise<{ sent: boolean; messageId?: number; reason?: string }> {
   const { data: moduleRow, error: moduleError } = await input.admin
     .from('user_modules')
-    .select('enabled')
+    .select('enabled, notifications_muted')
     .eq('user_id', input.userId)
     .eq('module_id', input.moduleId)
     .maybeSingle();
@@ -96,9 +157,13 @@ export async function sendModuleTelegramNotification(
     return { sent: false, reason: 'module_disabled' };
   }
 
+  if (moduleRow.notifications_muted) {
+    return { sent: false, reason: 'module_muted' };
+  }
+
   const { data: profile, error: profileError } = await input.admin
     .from('profiles')
-    .select('telegram_chat_id')
+    .select('telegram_chat_id, notifications_enabled')
     .eq('id', input.userId)
     .maybeSingle();
 
@@ -106,7 +171,17 @@ export async function sendModuleTelegramNotification(
     return { sent: false, reason: 'telegram_not_linked' };
   }
 
-  const message = `<b>${input.title} · ${input.moduleTag}</b>\n${input.body}`;
-  const result = await sendTelegramMessage(Number(profile.telegram_chat_id), message);
-  return result.ok ? { sent: true } : { sent: false, reason: result.error };
+  if (profile.notifications_enabled === false) {
+    return { sent: false, reason: 'notifications_paused' };
+  }
+
+  const message = `<b>[${escapeTelegramHtml(input.moduleTag)}] ${escapeTelegramHtml(input.title)}</b>\n${input.body}`;
+  const result = await sendTelegramMessage(
+    Number(profile.telegram_chat_id),
+    message,
+    input.replyMarkup,
+  );
+  return result.ok
+    ? { sent: true, messageId: result.messageId }
+    : { sent: false, reason: result.error };
 }

@@ -1,0 +1,237 @@
+import { type OnTrackItem, type OnTrackType } from '@/modules/ontrack/types';
+import { computeAlertFireAt, formatAlertConfigEs } from '@/modules/ontrack/utils/alertUtils';
+import { buildMonthGrid, buildWeekDates } from '@/modules/ontrack/utils/calendarUtils';
+import { formatTime12hEs, getTodayIsoInTimezone } from '@/modules/ontrack/utils/dateUtils';
+import { groupItemsForListView } from '@/modules/ontrack/utils/listUtils';
+import {
+  classifyCadence,
+  expandOccurrences,
+  formatRRuleEs,
+  isDailyRule,
+} from '@/modules/ontrack/utils/rruleUtils';
+import { formatHomeSummary } from '@/modules/ontrack/utils/summaryUtils';
+
+function makeItem(overrides: Partial<OnTrackItem>): OnTrackItem {
+  return {
+    id: 'item-1',
+    user_id: 'user-1',
+    series_id: null,
+    occurrence_date: null,
+    kind: 'task',
+    title: 'Elemento de prueba',
+    notes: null,
+    type_id: null,
+    due_date: '2026-12-01',
+    due_time: null,
+    alerts_config: [],
+    cadence: 'punctual',
+    is_daily: false,
+    status: 'pending',
+    completed_at: null,
+    omitted_at: null,
+    created_at: '2026-12-01T12:00:00Z',
+    updated_at: '2026-12-01T12:00:00Z',
+    ...overrides,
+  };
+}
+
+describe('rruleUtils', () => {
+  it('classifies daily and weekly as routine, and monthly/yearly/none as punctual', () => {
+    expect(classifyCadence('FREQ=DAILY')).toBe('routine');
+    expect(classifyCadence('FREQ=WEEKLY;BYDAY=MO,WE')).toBe('routine');
+    expect(classifyCadence('FREQ=MONTHLY')).toBe('punctual');
+    expect(classifyCadence('FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=-1')).toBe('punctual');
+    expect(classifyCadence('FREQ=YEARLY')).toBe('punctual');
+    expect(classifyCadence(null)).toBe('punctual');
+  });
+
+  it('detects daily rules accurately', () => {
+    expect(isDailyRule('FREQ=DAILY')).toBe(true);
+    expect(isDailyRule('FREQ=WEEKLY')).toBe(false);
+    expect(isDailyRule(null)).toBe(false);
+  });
+
+  it('expands last-day-of-every-3-months rule without timezone drift', () => {
+    const dates = expandOccurrences(
+      'FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=-1',
+      '2026-01-31',
+      '2026-01-01',
+      '2026-12-31',
+    );
+    expect(dates).toEqual(['2026-01-31', '2026-04-30', '2026-07-31', '2026-10-31']);
+  });
+
+  it('formats common rules in Spanish', () => {
+    expect(formatRRuleEs('FREQ=DAILY')).toBe('Todos los días');
+    expect(formatRRuleEs('FREQ=WEEKLY;BYDAY=MO,WE')).toBe('Cada lunes, miércoles');
+    expect(formatRRuleEs('FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=-1')).toBe('Último día cada 3 meses');
+    expect(formatRRuleEs('FREQ=YEARLY')).toBe('Cada año');
+    expect(formatRRuleEs(null)).toBe('Sin repetición');
+  });
+});
+
+describe('alertUtils & dateUtils', () => {
+  it('computes day-based alerts at default 07:00 in America/Costa_Rica (UTC-6)', () => {
+    const fireAt = computeAlertFireAt({
+      dueDate: '2026-12-10',
+      dueTime: null,
+      alert: { unit: 'days', value: 3, at_time: null },
+      timezone: 'America/Costa_Rica',
+      defaultAlertTime: '07:00',
+    });
+    // 2026-12-07 07:00 UTC-6 == 2026-12-07T13:00:00.000Z
+    expect(fireAt.toISOString()).toBe('2026-12-07T13:00:00.000Z');
+  });
+
+  it('computes minute-based alerts relative to exact due_time', () => {
+    const fireAt = computeAlertFireAt({
+      dueDate: '2026-12-10',
+      dueTime: '15:30:00',
+      alert: { unit: 'minutes', value: 45, at_time: null },
+      timezone: 'America/Costa_Rica',
+      defaultAlertTime: '07:00',
+    });
+    // 14:45 UTC-6 == 20:45Z
+    expect(fireAt.toISOString()).toBe('2026-12-10T20:45:00.000Z');
+  });
+
+  it('formats 12-hour Spanish times and alert labels', () => {
+    expect(formatTime12hEs('07:00:00')).toBe('7:00 a. m.');
+    expect(formatTime12hEs('15:30')).toBe('3:30 p. m.');
+    expect(formatAlertConfigEs({ unit: 'days', value: 0, at_time: null }, '07:00')).toBe(
+      'El mismo día · 7:00 a. m.',
+    );
+    expect(formatAlertConfigEs({ unit: 'hours', value: 2, at_time: null })).toBe('2 horas antes');
+  });
+
+  it('resolves today civil date in Costa Rica timezone', () => {
+    // 2026-12-02T02:00:00Z is still 2026-12-01 20:00 in Costa Rica (UTC-6)
+    expect(getTodayIsoInTimezone('America/Costa_Rica', new Date('2026-12-02T02:00:00Z'))).toBe(
+      '2026-12-01',
+    );
+  });
+});
+
+describe('listUtils', () => {
+  it('groups into 5 hierarchical sections and auto-excludes expired daily tasks', () => {
+    const items: OnTrackItem[] = [
+      makeItem({ id: 'daily-old', due_date: '2026-11-30', is_daily: true, cadence: 'routine' }),
+      makeItem({ id: 'overdue-1', due_date: '2026-11-29', title: 'Pagar luz' }),
+      makeItem({
+        id: 'today-routine',
+        due_date: '2026-12-01',
+        cadence: 'routine',
+        title: 'Leer 20 min',
+      }),
+      makeItem({
+        id: 'today-punctual',
+        due_date: '2026-12-01',
+        cadence: 'punctual',
+        title: 'Entregar informe',
+      }),
+      makeItem({
+        id: 'today-timed',
+        due_date: '2026-12-01',
+        due_time: '09:00',
+        kind: 'event',
+        title: 'Cita médica',
+      }),
+      makeItem({ id: 'upcoming-near', due_date: '2026-12-05', title: 'Cumpleaños' }),
+      makeItem({ id: 'upcoming-far', due_date: '2026-12-20', title: 'Viaje' }),
+      makeItem({ id: 'no-date', due_date: null, title: 'Ordenar escritorio' }),
+      makeItem({
+        id: 'done-1',
+        status: 'completed',
+        completed_at: '2026-12-01T14:00:00Z',
+        title: 'Hecha reciente',
+      }),
+      makeItem({
+        id: 'omitted-1',
+        status: 'omitted',
+        omitted_at: '2026-12-01T10:00:00Z',
+        title: 'Omitida antes',
+      }),
+    ];
+
+    const grouped = groupItemsForListView(items, '2026-12-01');
+
+    expect(grouped.overdue.map((i) => i.id)).toEqual(['overdue-1']);
+    expect(grouped.today.map((i) => i.id)).toEqual([
+      'today-timed',
+      'today-punctual',
+      'today-routine',
+    ]);
+    expect(grouped.upcomingDays.map((g) => g.date)).toEqual(['2026-12-05']);
+    expect(grouped.beyondUpcomingCount).toBe(1);
+    expect(grouped.noDate.map((i) => i.id)).toEqual(['no-date']);
+    expect(grouped.finished.map((i) => i.id)).toEqual(['done-1', 'omitted-1']);
+  });
+});
+
+describe('calendarUtils', () => {
+  it('builds a Monday-Sunday week and month grid with max 3 dots + overflow', () => {
+    const week = buildWeekDates('2026-12-03'); // Thursday
+    expect(week[0]).toBe('2026-11-30'); // Monday
+    expect(week[6]).toBe('2026-12-06'); // Sunday
+
+    const types = new Map<string, OnTrackType>([
+      [
+        't1',
+        {
+          id: 't1',
+          user_id: 'u1',
+          name: 'Pagos',
+          color: 'azul',
+          default_rrule: null,
+          default_time: null,
+          default_alerts: [],
+          archived_at: null,
+          created_at: '',
+          updated_at: '',
+        },
+      ],
+    ]);
+
+    const items = [1, 2, 3, 4].map((n) =>
+      makeItem({ id: `i-${n}`, due_date: '2026-12-10', type_id: 't1' }),
+    );
+    const grid = buildMonthGrid(2026, 11, items, types, '2026-12-12');
+    const dec10 = grid.find((c) => c.isoDate === '2026-12-10');
+
+    expect(dec10?.dotColors).toEqual(['azul', 'azul', 'azul']);
+    expect(dec10?.overflowCount).toBe(1);
+    expect(dec10?.hasOverdue).toBe(true);
+  });
+});
+
+describe('summaryUtils', () => {
+  it('prioritizes overdue in error tone, then today tasks/events, then Al día', () => {
+    expect(
+      formatHomeSummary({ overdue_count: 2, today_tasks_count: 2, today_events_count: 1 }),
+    ).toEqual({
+      text: '2 atrasadas · 3 para hoy',
+      tone: 'error',
+    });
+
+    expect(
+      formatHomeSummary({ overdue_count: 0, today_tasks_count: 3, today_events_count: 1 }),
+    ).toEqual({
+      text: '3 tareas hoy · 1 evento',
+      tone: 'default',
+    });
+
+    expect(
+      formatHomeSummary({ overdue_count: 0, today_tasks_count: 0, today_events_count: 1 }),
+    ).toEqual({
+      text: '1 evento hoy',
+      tone: 'default',
+    });
+
+    expect(
+      formatHomeSummary({ overdue_count: 0, today_tasks_count: 0, today_events_count: 0 }),
+    ).toEqual({
+      text: 'Al día',
+      tone: 'muted',
+    });
+  });
+});
