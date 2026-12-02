@@ -33,7 +33,8 @@ const WEEKDAY_HEADERS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 /**
  * Responsive Calendar view with Mes and Semana (no hourly grid) subviews.
- * Shares the exact same data as Lista (excluding undated tasks) and reuses ItemRow.
+ * Excludes undated tasks and routine tasks; month preview dots reflect only punctual items,
+ * while day detail and Semana show punctual items + routine events reusing ItemRow.
  */
 export function CalendarView({
   items,

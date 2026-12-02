@@ -37,31 +37,38 @@ export function buildWeekDates(anchorIso: string): string[] {
   return Array.from({ length: 7 }, (_, index) => addDaysToIsoDate(mondayIso, index));
 }
 
-/** Returns dated items visible on a specific civil date (excludes undated and expired items). */
+/**
+ * Returns whether an item is eligible to appear in the Calendar view (Mes detail & Semana).
+ * Excludes undated items, expired items, and all routine tasks (daily/weekly tasks live only in Lista).
+ */
+export function isEligibleForCalendar(item: OnTrackItem, todayIso: string): boolean {
+  if (!item.due_date || item.status === 'expired') {
+    return false;
+  }
+  if (item.kind === 'task' && item.cadence === 'routine') {
+    return false;
+  }
+  if (item.status === 'pending' && item.is_daily && item.due_date < todayIso) {
+    return false;
+  }
+  return true;
+}
+
+/** Returns dated items visible on a specific civil date (Punctual items + Routine events). */
 export function getItemsForCalendarDate(
   items: readonly OnTrackItem[],
   isoDate: string,
   todayIso: string,
 ): OnTrackItem[] {
   return items
-    .filter((item) => {
-      if (item.due_date !== isoDate) {
-        return false;
-      }
-      if (item.status === 'expired') {
-        return false;
-      }
-      if (item.status === 'pending' && item.is_daily && item.due_date < todayIso) {
-        return false;
-      }
-      return true;
-    })
+    .filter((item) => item.due_date === isoDate && isEligibleForCalendar(item, todayIso))
     .sort(compareDayItems);
 }
 
 /**
  * Builds a Monday–Sunday calendar grid for the given year and 0-based month.
- * Each cell includes up to 3 distinct type color dots (+overflowCount) and an overdue flag.
+ * Preview dots, overflow count, and overdue markers are computed exclusively from pending
+ * punctual items so weekly routine events do not saturate the month overview.
  */
 export function buildMonthGrid(
   year: number,
@@ -79,10 +86,7 @@ export function buildMonthGrid(
 
   const itemsByDate = new Map<string, OnTrackItem[]>();
   for (const item of items) {
-    if (!item.due_date || item.status === 'expired') {
-      continue;
-    }
-    if (item.status === 'pending' && item.is_daily && item.due_date < todayIso) {
+    if (!isEligibleForCalendar(item, todayIso) || !item.due_date) {
       continue;
     }
     const list = itemsByDate.get(item.due_date);
@@ -99,9 +103,10 @@ export function buildMonthGrid(
     const utc = isoDateToUtcMidnight(isoDate);
     const dayItems = itemsByDate.get(isoDate) ?? [];
     const activeItems = dayItems.filter((item) => item.status === 'pending');
+    const punctualActiveItems = activeItems.filter((item) => item.cadence === 'punctual');
 
     const dotColors: CalendarDotColor[] = [];
-    for (const item of activeItems) {
+    for (const item of punctualActiveItems) {
       const color: CalendarDotColor =
         (item.type_id ? typesById.get(item.type_id)?.color : undefined) ?? 'brand';
       if (dotColors.length < 3) {
@@ -109,8 +114,8 @@ export function buildMonthGrid(
       }
     }
 
-    const overflowCount = Math.max(0, activeItems.length - 3);
-    const hasOverdue = activeItems.some(
+    const overflowCount = Math.max(0, punctualActiveItems.length - 3);
+    const hasOverdue = punctualActiveItems.some(
       (item) => item.kind === 'task' && !item.is_daily && isoDate < todayIso,
     );
 

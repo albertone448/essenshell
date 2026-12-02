@@ -4,7 +4,11 @@ import {
   formatAlertConfigEs,
   sanitizeAlertsForDueTime,
 } from '@/modules/ontrack/utils/alertUtils';
-import { buildMonthGrid, buildWeekDates } from '@/modules/ontrack/utils/calendarUtils';
+import {
+  buildMonthGrid,
+  buildWeekDates,
+  getItemsForCalendarDate,
+} from '@/modules/ontrack/utils/calendarUtils';
 import { formatTime12hEs, getTodayIsoInTimezone } from '@/modules/ontrack/utils/dateUtils';
 import { groupItemsForListView } from '@/modules/ontrack/utils/listUtils';
 import {
@@ -334,6 +338,112 @@ describe('calendarUtils', () => {
     expect(dec10?.dotColors).toEqual(['azul', 'azul', 'azul']);
     expect(dec10?.overflowCount).toBe(1);
     expect(dec10?.hasOverdue).toBe(true);
+  });
+
+  it('excludes routine tasks from Calendar, omits routine events from month dots, and shows routine events in day detail and week view', () => {
+    const types = new Map<string, OnTrackType>([
+      [
+        't-pagos',
+        {
+          id: 't-pagos',
+          user_id: 'u1',
+          name: 'Pagos',
+          color: 'azul',
+          default_rrule: null,
+          default_time: null,
+          default_alerts: [],
+          archived_at: null,
+          created_at: '',
+          updated_at: '',
+        },
+      ],
+      [
+        't-clases',
+        {
+          id: 't-clases',
+          user_id: 'u1',
+          name: 'Clases',
+          color: 'naranja',
+          default_rrule: null,
+          default_time: null,
+          default_alerts: [],
+          archived_at: null,
+          created_at: '',
+          updated_at: '',
+        },
+      ],
+    ]);
+
+    const items: OnTrackItem[] = [
+      // Routine tasks (daily and weekly) must be excluded everywhere in Calendar
+      makeItem({
+        id: 'daily-task',
+        kind: 'task',
+        cadence: 'routine',
+        is_daily: true,
+        due_date: '2026-12-08',
+        title: 'Tomar agua',
+      }),
+      makeItem({
+        id: 'weekly-task',
+        kind: 'task',
+        cadence: 'routine',
+        is_daily: false,
+        due_date: '2026-12-08',
+        title: 'Regar plantas',
+      }),
+      // Weekly routine event: no dot in Mes, visible in day detail and Semana
+      makeItem({
+        id: 'weekly-event',
+        kind: 'event',
+        cadence: 'routine',
+        is_daily: false,
+        due_date: '2026-12-08',
+        due_time: '18:00',
+        type_id: 't-clases',
+        title: 'Clase semanal',
+      }),
+      // Punctual items on another day: draw dots and overdue markers as usual
+      makeItem({
+        id: 'punctual-task',
+        kind: 'task',
+        cadence: 'punctual',
+        due_date: '2026-12-09',
+        type_id: 't-pagos',
+        title: 'Pagar alquiler',
+      }),
+      makeItem({
+        id: 'punctual-event',
+        kind: 'event',
+        cadence: 'punctual',
+        due_date: '2026-12-09',
+        due_time: '10:00',
+        type_id: 't-clases',
+        title: 'Cita médica',
+      }),
+    ];
+
+    const grid = buildMonthGrid(2026, 11, items, types, '2026-12-10');
+    const dec08 = grid.find((c) => c.isoDate === '2026-12-08');
+    const dec09 = grid.find((c) => c.isoDate === '2026-12-09');
+
+    // Dec 8 has routine tasks (excluded) + 1 weekly routine event (no preview dot, no overdue)
+    expect(dec08?.dotColors).toEqual([]);
+    expect(dec08?.overflowCount).toBe(0);
+    expect(dec08?.hasOverdue).toBe(false);
+    expect(dec08?.itemCount).toBe(1);
+
+    // Day detail / Week view for Dec 8 shows only the weekly routine event (never routine tasks)
+    const dec08Detail = getItemsForCalendarDate(items, '2026-12-08', '2026-12-10');
+    expect(dec08Detail.map((i) => i.id)).toEqual(['weekly-event']);
+
+    // Dec 9 punctual task + punctual event draw both dots and flag overdue task
+    expect(dec09?.dotColors).toEqual(['azul', 'naranja']);
+    expect(dec09?.overflowCount).toBe(0);
+    expect(dec09?.hasOverdue).toBe(true);
+
+    const dec09Detail = getItemsForCalendarDate(items, '2026-12-09', '2026-12-10');
+    expect(dec09Detail.map((i) => i.id)).toEqual(['punctual-event', 'punctual-task']);
   });
 });
 
