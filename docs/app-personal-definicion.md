@@ -165,11 +165,12 @@
   - Accesos secundarios **`Recurrentes`** y **`Tipos`**: visibles en el encabezado en web/tablet (`≥ 600 px`) y agrupados dentro de un botón compacto **`⋯`** junto al título en móvil (`< 600 px`) para liberar espacio vertical.
   - Botón principal **`Nuevo`**: al tocarlo se reemplaza en ese mismo espacio por **`Tarea`**, **`Evento`** y un botón compacto **`X`** para cancelar. CONFIRMADO
 - **Vista `Lista` (scroll único con 5 secciones jerárquicas):**
-  1. **Atrasadas** (solo si hay ≥ 1; acento semántico de error y tiempo vencido).
+  1. **Atrasadas** (solo si hay ≥ 1; acento semántico de error y tiempo vencido; las instancias vencidas de una serie siguen mostrándose aquí).
   2. **Hoy** (tareas y eventos juntos; primero con hora fija en orden cronológico y luego todo el día, priorizando `Puntual` sobre `Rutina`).
   3. **Próximos** (agrupado por día con horizonte de **7 días** y botón para expandir más adelante).
   4. **Sin fecha** (bloque fijo colapsable debajo de *Próximos*, solo para tareas sin día).
-  5. **Finalizadas** (colapsada por defecto, ordenada de más reciente a más antigua, agrupando tareas **Hechas** y **Omitidas** con opción de revertir cualquiera de los dos estados). CONFIRMADO
+  5. **Finalizadas** (colapsada por defecto, ordenada de más reciente a más antigua, agrupando tareas **Hechas** y **Omitidas** con opción de revertir cualquiera de los dos estados).
+  - **Deduplicación de series recurrentes en `Lista`:** entre los elementos pendientes con `due_date >= hoy` que pertenecen a una serie (`series_id !== null`), `Lista` (incluyendo *Hoy*, *Próximos* y *Ver más adelante*) muestra únicamente la **próxima ocurrencia más cercana** por serie; al marcarla como hecha u omitida emerge automáticamente la siguiente. La vista **Calendario** sigue mostrando todas las ocurrencias del horizonte de 90 días. CONFIRMADO
 - **Anatomía e interacción por fila (`ItemRow`):**
   - **Tarea:** *checkbox* táctil (`48×48 dp`) en color del Tipo (fuerte/tenue según puntual/rutina, o error si está atrasada). Tocarlo marca/desmarca.
   - **Evento:** barra vertical del color del Tipo (sin *checkbox*).
@@ -182,9 +183,9 @@
 - **Formulario `Nuevo` (`Tarea` o `Evento`) y Edición:**
   - Hoja inferior en móvil, modal centrado en escritorio, en una sola vista compacta con **selectores visuales** (sin escritura manual de fechas u horas):
     1. **Título**.
-    2. **Fecha** (`Hoy`, `Mañana`, mini-calendario visual `Lun`–`Dom`, o `Sin fecha` habilitado solo en `Tarea`).
+    2. **Fecha / A partir de:** con `Sin repetición`, el campo se titula **Fecha** (`Hoy`, `Mañana`, mini-calendario visual `Lun`–`Dom`, o `Sin fecha` habilitado solo en `Tarea`); al elegir cualquier repetición cambia dinámicamente a **A partir de** (con `Hoy` por defecto y sin `Sin fecha`).
     3. **Selector opcional de Tipo** (chips con color que precargan repetición, hora y avisos por defecto).
-    4. **Ajustes editables:** **Hora** opcional con selector visual 12 h (`1`–`12`, `00`–`59`, `a. m.`/`p. m.`), **Repetición** (`RRULE`) con etiqueta informativa de solo lectura `Rutina` o `Puntual`, **Avisos** relativos, y **Notas** en texto plano. CONFIRMADO
+    4. **Ajustes editables:** **Hora** opcional con selector visual 12 h (`1`–`12`, `00`–`59`, `a. m.`/`p. m.`), **Repetición** (`RRULE`) con etiqueta informativa de solo lectura `Rutina` o `Puntual` —y bajo **Semanal**, una fila táctil de **7 chips (`L M X J V S D`)** para elegir uno o varios días (mínimo 1 activo, sincronizado con `A partir de` si no se ha tocado manualmente)—, **Avisos** relativos, y **Notas** en texto plano. CONFIRMADO
 - **Pantallas secundarias de gestión:**
   - **`Recurrentes`:** series activas separadas en *Tareas recurrentes* y *Eventos recurrentes* (color de Tipo, Título, regla legible en español, etiqueta `Rutina`/`Puntual` y próxima ocurrencia); permite editar serie (ocurrencias futuras) o eliminarla con confirmación conservando el historial. CONFIRMADO
   - **`Tipos`:** lista con punto de color, nombre y resumen de plantilla; CRUD con los 10 colores categóricos, selector visual de hora 12 h, confirmación de propagación a pendientes actuales, botón ocultar (`soft-archive`) y sección colapsable de *Tipos ocultos*. CONFIRMADO
@@ -228,10 +229,51 @@
 - 2026-12-01 · Notebook · Cierre de Etapa 5 (UX/UI) de OnTrack: pantallas de gestión Recurrentes y Tipos (con sección colapsable de ocultos) y estados de carga, vacío y error · Completar la especificación visual y de interacción antes de diseñar el modelo de datos en Supabase · CONFIRMADO
 - 2026-12-01 · Antigravity · Implementación del MVP de OnTrack (Subfases 1 a 6): migración `20261202010000_add_ontrack_schema.sql` aplicada en producción con cero advertencias, seed idempotente de `Pagos` (`azul`), `Cumpleaños` (`naranja`) y `Personal` (`violeta`, con `1 día antes` y `El mismo día`), motor `rrule@2.8.1` + 43 pruebas Jest, ícono `ontrack-icon.svg` importado, interfaz completa (`Lista`, `Calendario`, `Recurrentes`, `Tipos`, detalle y formulario), resumen en Inicio y Edge Functions (`cron-heartbeat` y `telegram-webhook`) desplegadas y verificadas en vivo · MVP de OnTrack completado de punta a punta · CONFIRMADO
 - 2026-12-01 · Antigravity · Refinamiento UX y Telegram de OnTrack: añadido botón inline **Omitir** junto a **Hecho** en tareas de Telegram (`ot:omit:<id>`), selectores visuales de fecha (mini-calendario) y hora 12 h (`1`–`12`, `00`–`59`, `a. m.`/`p. m.`), botón **Nuevo** reemplazado en sitio por `Tarea`/`Evento`/`X`, y menú compacto `⋯` en móvil (`< 600 px`) para `Recurrentes` y `Tipos` · Mejorar ergonomía en móvil y permitir omitir tareas directamente desde Telegram · CONFIRMADO
+- 2026-12-01 · Antigravity · Mejoras de uso real en OnTrack: repetición semanal multidía (`L M X J V S D` → `FREQ=WEEKLY;BYDAY=...`) en formularios y Tipos, etiqueta dinámica `Fecha` → `A partir de` con sincronización automática del día inicial y regeneración limpia de ocurrencias/avisos al editar series (`ontrackRepository.ts`), formateo natural en español con `y`, y deduplicación de series en `Lista` (`listUtils.ts`, máximo 1 próxima ocurrencia pendiente con `due_date >= hoy` por `series_id`, manteniendo `Atrasadas` y `Calendario` intactos) cubiertos con pruebas unitarias en Jest · Evitar saturar `Lista` con 90 instancias futuras de la misma serie y permitir rutinas semanales de varios días sin escribir `RRULE` a mano · CONFIRMADO
 
 ---
 
-# PARTE III · Plantilla para futuros módulos (`# PARTE N · Módulo N: <Nombre>`)
+# PARTE III · Módulo 2: `OnPace` (Conciencia mensual y hábitos)
+
+## 1. Identidad e integración con el Shell
+
+- **Nombre e ID del módulo:** `OnPace` (ID técnico: `onpace`). PROPUESTO
+- **Descripción corta en gestión de módulos:** *"Hábitos con intención, pulso diario y registro mensual"*. PROPUESTO
+- **Propósito:** trasladar el sistema personal de hoja mensual de conciencia (matriz de hábitos diarios, curva de pulso, reflexión diaria personalizable, mantra y metas mensuales) sin la fricción de reescribir cada mes ni la culpa de las rachas obligatorias. CONFIRMADO
+- **Ícono del módulo:** pendiente de diseño (1 SVG monocromo `24×24`, `currentColor`, sin fondo, coherente con A+E y `ontrack-icon.svg`). PENDIENTE
+
+## 2. Reglas de negocio y modelo conceptual
+
+- **Diferencia frente a `OnTrack`:** `OnTrack` gestiona compromisos y tareas obligatorias; `OnPace` registra intenciones diarias y conciencia mensual sin penalizar días en blanco. CONFIRMADO
+- **Continuidad entre meses:**
+  - **Continuos (heredados automáticamente):** los hábitos diarios activos y los campos de reflexión diaria personalizados (ej. *Hechos relevantes*, *Lo mejor del día*) continúan activos al cambiar de mes sin reescribirse; archivar o desactivar uno conserva intacto el historial de meses anteriores. CONFIRMADO
+  - **Propios de cada mes (arrancan limpios el día 1):** la frase/mantra del mes y los bloques de metas mensuales. CONFIRMADO
+- **Matriz diaria y gráfico de pulso:** registro diario de hábitos activos (`1` al último día del mes) acompañado de un gráfico de línea/puntos con el total de hábitos realizados cada día (`0` al máximo activo). CONFIRMADO
+- **Campos de reflexión diaria personalizables:** cada usuario define qué preguntas o categorías diarias quiere llenar (texto libre por día y categoría). CONFIRMADO
+- **Metas mensuales configurables:** bloques creados por mes con dos modalidades:
+  - **Con objetivo numérico** (ej. *Álbumes*, meta `3`): precarga $N$ espacios; escribir la descripción es requisito para marcar el *check* (se marca automáticamente al guardar texto y se desmarca si se vacía), permitiendo añadir registros extra por encima de la meta (`+ Agregar`). CONFIRMADO
+  - **Sin objetivo numérico** (ej. *Lecturas*, meta abierta): entradas de solo texto sin *checkbox* ni denominador, con opción `+ Agregar`. CONFIRMADO
+- **Notificaciones por Telegram (sin ruido):**
+  - **Recordatorio por día vacío:** un día cuenta como registrado si tiene **al menos 1 hábito marcado** o **al menos 1 campo de reflexión diaria escrito**. Si cierra vacío, a la mañana siguiente (`7:00 a. m.` en la zona horaria del usuario) envía un único recordatorio suave. CONFIRMADO
+  - **Resumen mensual:** se envía la mañana del **día 1** del mes siguiente (`7:00 a. m.`) con el conteo por hábito activo y el balance de metas del mes cerrado. CONFIRMADO
+
+## 3. Pendientes y descartados de `OnPace`
+
+- **Pendientes:**
+  - Confirmar nombre definitivo (`OnPace`) y generar su ícono SVG.
+  - Definir reglas de edición retroactiva (días pasados y meses anteriores), resumen en tarjeta de `Inicio`, investigación de referentes y diseño UX/UI + técnico.
+- **Descartado en `OnPace`:**
+  - Rachas punitivas (*streaks*) o conteos de "días fallados".
+  - Recordatorios insistentes durante el día.
+  - Clonación manual de hábitos cada inicio de mes.
+
+## 4. Bitácora · Módulo `OnPace`
+
+- 2026-12-01 · Notebook · Cierre de Etapa 1 (Descubrimiento) de `OnPace` (nombre PROPUESTO): continuidad de hábitos y campos de reflexión entre meses, mantra y metas mensuales configurables (numéricas con check ligado al texto o abiertas), recordatorio matutino solo ante días vacíos y resumen mensual el día 1 · Trasladar el sistema de hoja mensual en papel eliminando la fricción de reescribir cada mes y manteniendo un enfoque de conciencia sin culpa · CONFIRMADO (reglas) / PROPUESTO (nombre)
+
+---
+
+# PARTE IV · Plantilla para futuros módulos (`# PARTE N · Módulo N: <Nombre>`)
 
 > Cuando se inicie el diseño de un nuevo módulo en Gemini Notebook, copiar esta estructura al final del archivo antes de este bloque:
 > - `## 1. Identidad e integración con el Shell`

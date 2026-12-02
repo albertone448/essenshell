@@ -51,8 +51,32 @@ function getFinishedTimestamp(item: OnTrackItem): number {
 }
 
 /**
+ * Compares two dated pending occurrences of the same series to keep the earliest one.
+ */
+function isEarlierOccurrence(candidate: OnTrackItem, current: OnTrackItem): boolean {
+  const dateCmp = (candidate.due_date ?? '').localeCompare(current.due_date ?? '');
+  if (dateCmp !== 0) {
+    return dateCmp < 0;
+  }
+  const timeA = normalizeTimeHHMM(candidate.due_time);
+  const timeB = normalizeTimeHHMM(current.due_time);
+  if (timeA && !timeB) {
+    return true;
+  }
+  if (!timeA && timeB) {
+    return false;
+  }
+  if (timeA && timeB && timeA !== timeB) {
+    return timeA.localeCompare(timeB) < 0;
+  }
+  return candidate.id.localeCompare(current.id) < 0;
+}
+
+/**
  * Groups OnTrack items into the 5 hierarchical sections of the Lista view.
- * Daily pending tasks from previous days are automatically omitted (expired).
+ * - Daily pending tasks from previous days are automatically omitted (expired).
+ * - Recurring series with due_date >= todayIso are deduplicated so only the single
+ *   nearest pending occurrence per series_id appears across Hoy and Próximos.
  */
 export function groupItemsForListView(
   items: readonly OnTrackItem[],
@@ -64,11 +88,10 @@ export function groupItemsForListView(
   const showAllUpcoming = Boolean(options?.showAllUpcoming);
 
   const overdue: OnTrackItem[] = [];
-  const today: OnTrackItem[] = [];
-  const upcomingByDate = new Map<string, OnTrackItem[]>();
+  const standaloneCurrentOrFuture: OnTrackItem[] = [];
+  const earliestBySeries = new Map<string, OnTrackItem>();
   const noDate: OnTrackItem[] = [];
   const finished: OnTrackItem[] = [];
-  let beyondUpcomingCount = 0;
 
   for (const item of items) {
     if (item.status === 'expired') {
@@ -96,19 +119,40 @@ export function groupItemsForListView(
       continue;
     }
 
+    // Current or future pending items: keep only the nearest occurrence per series_id
+    if (item.series_id) {
+      const existing = earliestBySeries.get(item.series_id);
+      if (!existing || isEarlierOccurrence(item, existing)) {
+        earliestBySeries.set(item.series_id, item);
+      }
+    } else {
+      standaloneCurrentOrFuture.push(item);
+    }
+  }
+
+  const today: OnTrackItem[] = [];
+  const upcomingByDate = new Map<string, OnTrackItem[]>();
+  let beyondUpcomingCount = 0;
+
+  const visibleCurrentOrFuture = [
+    ...standaloneCurrentOrFuture,
+    ...Array.from(earliestBySeries.values()),
+  ];
+
+  for (const item of visibleCurrentOrFuture) {
     if (item.due_date === todayIso) {
       today.push(item);
       continue;
     }
 
-    if (showAllUpcoming || item.due_date <= horizonEndIso) {
+    if (item.due_date && (showAllUpcoming || item.due_date <= horizonEndIso)) {
       const bucket = upcomingByDate.get(item.due_date);
       if (bucket) {
         bucket.push(item);
       } else {
         upcomingByDate.set(item.due_date, [item]);
       }
-    } else {
+    } else if (item.due_date) {
       beyondUpcomingCount += 1;
     }
   }

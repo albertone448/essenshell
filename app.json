@@ -57,6 +57,9 @@
     "updates": {
       "url": "https://u.expo.dev/24c71530-b91a-4c70-b813-61e86b262535"
     },
-    "ios": {}
+    "ios": {},
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
   }
 }

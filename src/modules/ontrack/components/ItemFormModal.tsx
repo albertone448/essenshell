@@ -13,7 +13,17 @@ import {
 } from '@/modules/ontrack/types';
 import { formatAlertConfigEs } from '@/modules/ontrack/utils/alertUtils';
 import { normalizeTimeHHMM } from '@/modules/ontrack/utils/dateUtils';
-import { classifyCadence, formatRRuleEs } from '@/modules/ontrack/utils/rruleUtils';
+import {
+  buildWeeklyRRule,
+  classifyCadence,
+  extractWeeklyByDays,
+  formatRRuleEs,
+  getWeekdayCodeFromIsoDate,
+  isSimpleWeeklyRule,
+  type RRuleWeekdayCode,
+  sortWeekdayCodes,
+  WEEKDAY_CHIP_OPTIONS,
+} from '@/modules/ontrack/utils/rruleUtils';
 import {
   AppText,
   Button,
@@ -104,13 +114,26 @@ export function ItemFormModal({
         ? (initialSeries?.title ?? '')
         : '',
   );
-  const [dueDate, setDueDate] = useState<string | null>(
+  const initialSeriesRRule = mode === 'edit-series' ? (initialSeries?.rrule ?? null) : null;
+  const initialStartDate =
     mode === 'edit-item'
       ? (initialItem?.due_date ?? null)
       : mode === 'edit-series'
         ? (initialSeries?.dtstart ?? todayIso)
-        : (initialDate ?? todayIso),
-  );
+        : (initialDate ?? todayIso);
+
+  const initialWeeklyDays = (() => {
+    if (initialSeriesRRule && isSimpleWeeklyRule(initialSeriesRRule)) {
+      const extracted = extractWeeklyByDays(initialSeriesRRule);
+      if (extracted.length > 0) {
+        return extracted;
+      }
+      return [getWeekdayCodeFromIsoDate(initialStartDate ?? todayIso)];
+    }
+    return [getWeekdayCodeFromIsoDate(initialStartDate ?? todayIso)];
+  })();
+
+  const [dueDate, setDueDate] = useState<string | null>(initialStartDate);
   const [dueTime, setDueTime] = useState(
     mode === 'edit-item'
       ? (normalizeTimeHHMM(initialItem?.due_time) ?? '')
@@ -126,13 +149,19 @@ export function ItemFormModal({
         : null,
   );
   const [rrule, setRrule] = useState<string | null>(
-    mode === 'edit-series' ? (initialSeries?.rrule ?? null) : null,
+    initialSeriesRRule && isSimpleWeeklyRule(initialSeriesRRule)
+      ? buildWeeklyRRule(initialWeeklyDays)
+      : initialSeriesRRule,
+  );
+  const [weeklyDays, setWeeklyDays] = useState<RRuleWeekdayCode[]>(initialWeeklyDays);
+  const [weeklyDaysTouched, setWeeklyDaysTouched] = useState(
+    Boolean(initialSeriesRRule && extractWeeklyByDays(initialSeriesRRule).length > 0),
   );
   const [customRRuleOpen, setCustomRRuleOpen] = useState(
     Boolean(
-      mode === 'edit-series' &&
-      initialSeries?.rrule &&
-      !RRULE_PRESETS.some((p) => p.value === initialSeries.rrule),
+      initialSeriesRRule &&
+      !isSimpleWeeklyRule(initialSeriesRRule) &&
+      !RRULE_PRESETS.some((p) => p.value === initialSeriesRRule),
     ),
   );
   const [alertsConfig, setAlertsConfig] = useState<OnTrackAlertConfig[]>(
@@ -153,14 +182,73 @@ export function ItemFormModal({
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const hasRecurrence = mode !== 'edit-item' && Boolean(rrule);
+  const isWeeklyPresetActive = !customRRuleOpen && isSimpleWeeklyRule(rrule);
   const cadence = classifyCadence(mode === 'edit-item' ? null : rrule);
+
+  const handleToggleWeeklyDay = (code: RRuleWeekdayCode) => {
+    setWeeklyDaysTouched(true);
+    setWeeklyDays((prev) => {
+      const exists = prev.includes(code);
+      if (exists) {
+        if (prev.length <= 1) {
+          return prev; // Minimum 1 active weekday required
+        }
+        const next = sortWeekdayCodes(prev.filter((d) => d !== code));
+        setRrule(buildWeeklyRRule(next));
+        return next;
+      }
+      const next = sortWeekdayCodes([...prev, code]);
+      setRrule(buildWeeklyRRule(next));
+      return next;
+    });
+  };
+
+  const handleSelectRecurrencePreset = (presetValue: string | null) => {
+    setCustomRRuleOpen(false);
+    if (presetValue === null) {
+      setRrule(null);
+      setWeeklyDaysTouched(false);
+      return;
+    }
+
+    const effectiveDate = dueDate ?? todayIso;
+    if (!dueDate) {
+      setDueDate(effectiveDate);
+    }
+
+    if (presetValue === 'FREQ=WEEKLY') {
+      const derivedDay = getWeekdayCodeFromIsoDate(effectiveDate);
+      setWeeklyDays([derivedDay]);
+      setWeeklyDaysTouched(false);
+      setRrule(buildWeeklyRRule([derivedDay]));
+      return;
+    }
+
+    setRrule(presetValue);
+  };
 
   const handleSelectType = (selected: OnTrackType | null) => {
     setTypeId(selected?.id ?? null);
     if (mode === 'create' && selected) {
       // Preload template defaults without imposing Task/Event class
-      if (selected.default_rrule && dueDate) {
-        setRrule(selected.default_rrule);
+      if (selected.default_rrule) {
+        const effectiveDate = dueDate ?? todayIso;
+        if (!dueDate) {
+          setDueDate(effectiveDate);
+        }
+        if (isSimpleWeeklyRule(selected.default_rrule)) {
+          const typeDays = extractWeeklyByDays(selected.default_rrule);
+          const resolvedDays =
+            typeDays.length > 0 ? typeDays : [getWeekdayCodeFromIsoDate(effectiveDate)];
+          setWeeklyDays(resolvedDays);
+          setWeeklyDaysTouched(typeDays.length > 0);
+          setCustomRRuleOpen(false);
+          setRrule(buildWeeklyRRule(resolvedDays));
+        } else {
+          setCustomRRuleOpen(!RRULE_PRESETS.some((p) => p.value === selected.default_rrule));
+          setRrule(selected.default_rrule);
+        }
       }
       if (selected.default_time) {
         setDueTime(normalizeTimeHHMM(selected.default_time) ?? '');
@@ -283,22 +371,28 @@ export function ItemFormModal({
               autoFocus={mode === 'create'}
             />
 
-            {/* 2. Fecha */}
-            {mode !== 'edit-series' ? (
-              <DatePickerField
-                label="Fecha"
-                value={dueDate}
-                todayIso={todayIso}
-                allowNoDate={kind === 'task'}
-                onChange={(nextDate) => {
-                  setDueDate(nextDate);
-                  if (!nextDate) {
-                    setDueTime('');
-                    setRrule(null);
-                  }
-                }}
-              />
-            ) : null}
+            {/* 2. Fecha / A partir de */}
+            <DatePickerField
+              label={hasRecurrence || mode === 'edit-series' ? 'A partir de' : 'Fecha'}
+              value={dueDate}
+              todayIso={todayIso}
+              allowNoDate={kind === 'task' && !hasRecurrence && mode !== 'edit-series'}
+              onChange={(nextDate) => {
+                setDueDate(nextDate);
+                if (!nextDate) {
+                  setDueTime('');
+                  setRrule(null);
+                  setWeeklyDaysTouched(false);
+                  return;
+                }
+                // Sync auto-selected single weekday chip when user changes "A partir de" before touching chips
+                if (isWeeklyPresetActive && !weeklyDaysTouched) {
+                  const syncedDay = getWeekdayCodeFromIsoDate(nextDate);
+                  setWeeklyDays([syncedDay]);
+                  setRrule(buildWeeklyRRule([syncedDay]));
+                }
+              }}
+            />
 
             {/* 3. Tipo opcional */}
             <View style={styles.section}>
@@ -354,7 +448,7 @@ export function ItemFormModal({
               />
             ) : null}
 
-            {mode !== 'edit-item' && dueDate ? (
+            {mode !== 'edit-item' && (dueDate || mode === 'create') ? (
               <View style={styles.section}>
                 <View style={styles.labelWithBadge}>
                   <AppText variant="label">Repetición</AppText>
@@ -367,16 +461,17 @@ export function ItemFormModal({
                 <View style={styles.chipRow}>
                   {RRULE_PRESETS.filter((p) => mode !== 'edit-series' || p.value !== null).map(
                     (preset) => {
-                      const active = !customRRuleOpen && rrule === preset.value;
+                      const active =
+                        !customRRuleOpen &&
+                        (preset.value === 'FREQ=WEEKLY'
+                          ? isWeeklyPresetActive
+                          : rrule === preset.value);
                       return (
                         <Button
                           key={preset.label}
                           label={preset.label}
                           variant={active ? 'primary' : 'secondary'}
-                          onPress={() => {
-                            setCustomRRuleOpen(false);
-                            setRrule(preset.value);
-                          }}
+                          onPress={() => handleSelectRecurrencePreset(preset.value)}
                         />
                       );
                     },
@@ -384,9 +479,50 @@ export function ItemFormModal({
                   <Button
                     label="Personalizada"
                     variant={customRRuleOpen ? 'primary' : 'secondary'}
-                    onPress={() => setCustomRRuleOpen(true)}
+                    onPress={() => {
+                      if (!dueDate) {
+                        setDueDate(todayIso);
+                      }
+                      setCustomRRuleOpen(true);
+                    }}
                   />
                 </View>
+
+                {isWeeklyPresetActive ? (
+                  <View style={styles.weekdaySection}>
+                    <View style={styles.weekdayChipsRow}>
+                      {WEEKDAY_CHIP_OPTIONS.map((day) => {
+                        const selected = weeklyDays.includes(day.code);
+                        return (
+                          <Pressable
+                            key={day.code}
+                            accessibilityRole="checkbox"
+                            accessibilityLabel={day.fullLabel}
+                            accessibilityState={{ checked: selected }}
+                            onPress={() => handleToggleWeeklyDay(day.code)}
+                            style={[
+                              styles.weekdayChip,
+                              {
+                                backgroundColor: selected ? colors.brand : colors.surface,
+                                borderColor: selected ? colors.brand : colors['border-subtle'],
+                              },
+                            ]}
+                          >
+                            <AppText
+                              variant={selected ? 'label' : 'body-sm'}
+                              tone={selected ? 'onBrand' : 'primary'}
+                            >
+                              {day.shortLabel}
+                            </AppText>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    <AppText variant="caption" tone="tertiary">
+                      {formatRRuleEs(rrule)}
+                    </AppText>
+                  </View>
+                ) : null}
 
                 {customRRuleOpen ? (
                   <TextField
@@ -553,6 +689,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: tokens.space['2'],
+  },
+  weekdaySection: {
+    gap: tokens.space['1'],
+    paddingTop: tokens.space['1'],
+  },
+  weekdayChipsRow: {
+    flexDirection: 'row',
+    gap: tokens.space['1'],
+  },
+  weekdayChip: {
+    flex: 1,
+    minHeight: tokens.layout.minTouchTarget,
+    borderRadius: tokens.radius.md,
+    borderWidth: tokens.border.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   typeChip: {
     flexDirection: 'row',

@@ -92,6 +92,7 @@ export function OnTrackScreen() {
         notes: values.notes,
         typeId: values.typeId,
         rrule: values.rrule,
+        dtstart: values.dueDate ?? undefined,
         dueTime: values.dueTime,
         alertsConfig: values.alertsConfig,
       });

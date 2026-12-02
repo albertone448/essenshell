@@ -5,7 +5,33 @@ import { isoDateToUtcMidnight, toIsoDateUtc } from '@/modules/ontrack/utils/date
 
 export const MATERIALIZATION_HORIZON_DAYS = 90;
 
-const WEEKDAY_MAP: Record<string, Weekday> = {
+export type RRuleWeekdayCode = 'MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU';
+
+export const WEEKDAY_CODES_ORDER: readonly RRuleWeekdayCode[] = [
+  'MO',
+  'TU',
+  'WE',
+  'TH',
+  'FR',
+  'SA',
+  'SU',
+];
+
+export const WEEKDAY_CHIP_OPTIONS: readonly {
+  code: RRuleWeekdayCode;
+  shortLabel: string;
+  fullLabel: string;
+}[] = [
+  { code: 'MO', shortLabel: 'L', fullLabel: 'Lunes' },
+  { code: 'TU', shortLabel: 'M', fullLabel: 'Martes' },
+  { code: 'WE', shortLabel: 'X', fullLabel: 'Miércoles' },
+  { code: 'TH', shortLabel: 'J', fullLabel: 'Jueves' },
+  { code: 'FR', shortLabel: 'V', fullLabel: 'Viernes' },
+  { code: 'SA', shortLabel: 'S', fullLabel: 'Sábado' },
+  { code: 'SU', shortLabel: 'D', fullLabel: 'Domingo' },
+];
+
+const WEEKDAY_MAP: Record<RRuleWeekdayCode, Weekday> = {
   MO: RRule.MO,
   TU: RRule.TU,
   WE: RRule.WE,
@@ -13,6 +39,16 @@ const WEEKDAY_MAP: Record<string, Weekday> = {
   FR: RRule.FR,
   SA: RRule.SA,
   SU: RRule.SU,
+};
+
+const WEEKDAY_INDEX_TO_CODE: Record<number, RRuleWeekdayCode> = {
+  0: 'MO',
+  1: 'TU',
+  2: 'WE',
+  3: 'TH',
+  4: 'FR',
+  5: 'SA',
+  6: 'SU',
 };
 
 const WEEKDAY_NAMES_ES: Record<number, string> = {
@@ -37,6 +73,85 @@ export function normalizeRRuleString(raw: string | null | undefined): string | n
     .replace(/^RRULE:/i, '')
     .trim();
   return cleaned.length > 0 ? cleaned : null;
+}
+
+/** Returns the RFC 5545 weekday code (MO..SU) for a civil ISO date (YYYY-MM-DD). */
+export function getWeekdayCodeFromIsoDate(isoDate: string): RRuleWeekdayCode {
+  const jsDay = isoDateToUtcMidnight(isoDate).getUTCDay(); // 0=Sun..6=Sat
+  const mondayBased = (jsDay + 6) % 7; // 0=Mon..6=Sun
+  return WEEKDAY_INDEX_TO_CODE[mondayBased] ?? 'MO';
+}
+
+/** Sorts and deduplicates weekday codes in canonical Monday-to-Sunday order. */
+export function sortWeekdayCodes(days: readonly RRuleWeekdayCode[]): RRuleWeekdayCode[] {
+  const unique = new Set(days);
+  return WEEKDAY_CODES_ORDER.filter((code) => unique.has(code));
+}
+
+/** Builds a canonical RFC 5545 weekly rule with BYDAY (e.g. "FREQ=WEEKLY;BYDAY=TU,TH"). */
+export function buildWeeklyRRule(days: readonly RRuleWeekdayCode[]): string {
+  const sorted = sortWeekdayCodes(days);
+  if (sorted.length === 0) {
+    return 'FREQ=WEEKLY';
+  }
+  return `FREQ=WEEKLY;BYDAY=${sorted.join(',')}`;
+}
+
+/**
+ * Returns true if the rule is a standard interval-1 weekly rule representable by the
+ * Semanal preset + L..D chips (with or without BYDAY).
+ */
+export function isSimpleWeeklyRule(rruleString: string | null | undefined): boolean {
+  const normalized = normalizeRRuleString(rruleString);
+  if (!normalized) {
+    return false;
+  }
+  try {
+    const parsed = RRule.parseString(normalized);
+    if (parsed.freq !== Frequency.WEEKLY) {
+      return false;
+    }
+    if ((parsed.interval ?? 1) !== 1) {
+      return false;
+    }
+    if (parsed.count || parsed.until || parsed.bymonth || parsed.bymonthday || parsed.bysetpos) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Extracts canonical MO..SU weekday codes from a weekly RRULE's BYDAY clause. */
+export function extractWeeklyByDays(rruleString: string | null | undefined): RRuleWeekdayCode[] {
+  const normalized = normalizeRRuleString(rruleString);
+  if (!normalized) {
+    return [];
+  }
+  try {
+    const parsed = RRule.parseString(normalized);
+    if (parsed.freq !== Frequency.WEEKLY || !parsed.byweekday) {
+      return [];
+    }
+    const rawList = Array.isArray(parsed.byweekday) ? parsed.byweekday : [parsed.byweekday];
+    const codes: RRuleWeekdayCode[] = [];
+    for (const wd of rawList) {
+      if (typeof wd === 'number') {
+        const code = WEEKDAY_INDEX_TO_CODE[wd];
+        if (code) codes.push(code);
+      } else if (typeof wd === 'string') {
+        const upper = wd.toUpperCase() as RRuleWeekdayCode;
+        if (WEEKDAY_MAP[upper]) codes.push(upper);
+      } else if (typeof wd === 'object' && wd !== null && typeof wd.weekday === 'number') {
+        const code = WEEKDAY_INDEX_TO_CODE[wd.weekday];
+        if (code) codes.push(code);
+      }
+    }
+    return sortWeekdayCodes(codes);
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -111,7 +226,7 @@ export type RecurrencePreset = 'none' | 'daily' | 'weekly' | 'monthly' | 'quarte
 export interface CustomRRuleOptions {
   freq: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
   interval?: number;
-  byweekday?: ('MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU')[];
+  byweekday?: RRuleWeekdayCode[];
   bymonthday?: number;
 }
 
@@ -121,7 +236,7 @@ export function buildRRuleFromCustom(options: CustomRRuleOptions): string {
     parts.push(`INTERVAL=${Math.floor(options.interval)}`);
   }
   if (options.byweekday && options.byweekday.length > 0) {
-    const valid = options.byweekday.filter((day) => Boolean(WEEKDAY_MAP[day]));
+    const valid = sortWeekdayCodes(options.byweekday.filter((day) => Boolean(WEEKDAY_MAP[day])));
     if (valid.length > 0) {
       parts.push(`BYDAY=${valid.join(',')}`);
     }
@@ -130,6 +245,16 @@ export function buildRRuleFromCustom(options: CustomRRuleOptions): string {
     parts.push(`BYMONTHDAY=${options.bymonthday}`);
   }
   return parts.join(';');
+}
+
+function joinSpanishList(items: readonly string[]): string {
+  if (items.length <= 1) {
+    return items[0] ?? '';
+  }
+  if (items.length === 2) {
+    return `${items[0]} y ${items[1]}`;
+  }
+  return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
 }
 
 /** Returns a concise human-readable Spanish description of an RRULE string. */
@@ -148,23 +273,17 @@ export function formatRRuleEs(rruleString: string | null | undefined): string {
         return interval === 1 ? 'Todos los días' : `Cada ${interval} días`;
 
       case Frequency.WEEKLY: {
-        const weekdays = Array.isArray(parsed.byweekday)
-          ? parsed.byweekday
-          : parsed.byweekday
-            ? [parsed.byweekday]
-            : [];
-        const dayNames = weekdays
-          .map((wd) => {
-            const index = typeof wd === 'number' ? wd : typeof wd === 'string' ? -1 : wd.weekday;
-            return WEEKDAY_NAMES_ES[index];
-          })
+        const codes = extractWeeklyByDays(normalized);
+        const dayNames = codes
+          .map((code) => WEEKDAY_NAMES_ES[WEEKDAY_CODES_ORDER.indexOf(code)])
           .filter(Boolean);
 
         const base = interval === 1 ? 'Cada semana' : `Cada ${interval} semanas`;
         if (dayNames.length === 0) {
           return base;
         }
-        return interval === 1 ? `Cada ${dayNames.join(', ')}` : `${base} (${dayNames.join(', ')})`;
+        const formattedDays = joinSpanishList(dayNames);
+        return interval === 1 ? `Cada ${formattedDays}` : `${base} (${formattedDays})`;
       }
 
       case Frequency.MONTHLY: {

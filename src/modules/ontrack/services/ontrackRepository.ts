@@ -549,6 +549,7 @@ export async function updateSeriesFutureOccurrences(params: {
   notes: string | null;
   typeId: string | null;
   rrule: string;
+  dtstart?: string;
   dueTime: string | null;
   alertsConfig: OnTrackAlertConfig[];
   timezone: string;
@@ -560,7 +561,9 @@ export async function updateSeriesFutureOccurrences(params: {
   }
 
   const todayIso = getTodayIsoInTimezone(params.timezone);
-  const horizonUntil = addDaysToIsoDate(todayIso, MATERIALIZATION_HORIZON_DAYS);
+  const nextDtstart = params.dtstart ?? params.series.dtstart;
+  const expandFrom = nextDtstart > todayIso ? nextDtstart : todayIso;
+  const horizonUntil = addDaysToIsoDate(expandFrom, MATERIALIZATION_HORIZON_DAYS);
   const cadence = classifyCadence(normalizedRRule);
   const daily = isDailyRule(normalizedRRule);
   const dueTimeDb = toDbTime(params.dueTime);
@@ -574,6 +577,7 @@ export async function updateSeriesFutureOccurrences(params: {
       notes: cleanNotes,
       type_id: params.typeId,
       rrule: normalizedRRule,
+      dtstart: nextDtstart,
       due_time: dueTimeDb,
       alerts_config: params.alertsConfig,
       cadence,
@@ -586,15 +590,19 @@ export async function updateSeriesFutureOccurrences(params: {
     throw new Error('No pudimos actualizar la serie recurrente.');
   }
 
-  // Delete pending occurrences from today onward (preserving completed/omitted history)
-  await supabase
+  // Delete all pending occurrences from today onward (cascades to ontrack_alerts; preserves completed/omitted history)
+  const { error: cleanupError } = await supabase
     .from('ontrack_items')
     .delete()
     .eq('series_id', params.series.id)
     .eq('status', 'pending')
     .gte('due_date', todayIso);
 
-  const dates = expandOccurrences(normalizedRRule, params.series.dtstart, todayIso, horizonUntil);
+  if (cleanupError) {
+    throw new Error('No pudimos limpiar las ocurrencias futuras anteriores.');
+  }
+
+  const dates = expandOccurrences(normalizedRRule, nextDtstart, expandFrom, horizonUntil);
   if (dates.length === 0) {
     return;
   }
@@ -604,7 +612,7 @@ export async function updateSeriesFutureOccurrences(params: {
     .from('ontrack_items')
     .select('occurrence_date')
     .eq('series_id', params.series.id)
-    .gte('occurrence_date', todayIso);
+    .gte('occurrence_date', expandFrom);
 
   const existingDates = new Set(
     ((existingRows ?? []) as { occurrence_date: string | null }[])

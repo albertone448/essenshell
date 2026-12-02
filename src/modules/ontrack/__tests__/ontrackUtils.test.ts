@@ -4,10 +4,14 @@ import { buildMonthGrid, buildWeekDates } from '@/modules/ontrack/utils/calendar
 import { formatTime12hEs, getTodayIsoInTimezone } from '@/modules/ontrack/utils/dateUtils';
 import { groupItemsForListView } from '@/modules/ontrack/utils/listUtils';
 import {
+  buildWeeklyRRule,
   classifyCadence,
   expandOccurrences,
+  extractWeeklyByDays,
   formatRRuleEs,
+  getWeekdayCodeFromIsoDate,
   isDailyRule,
+  isSimpleWeeklyRule,
 } from '@/modules/ontrack/utils/rruleUtils';
 import { formatHomeSummary } from '@/modules/ontrack/utils/summaryUtils';
 
@@ -61,12 +65,26 @@ describe('rruleUtils', () => {
     expect(dates).toEqual(['2026-01-31', '2026-04-30', '2026-07-31', '2026-10-31']);
   });
 
-  it('formats common rules in Spanish', () => {
+  it('formats common rules in natural Spanish', () => {
     expect(formatRRuleEs('FREQ=DAILY')).toBe('Todos los días');
-    expect(formatRRuleEs('FREQ=WEEKLY;BYDAY=MO,WE')).toBe('Cada lunes, miércoles');
+    expect(formatRRuleEs('FREQ=WEEKLY;BYDAY=TU,TH')).toBe('Cada martes y jueves');
+    expect(formatRRuleEs('FREQ=WEEKLY;BYDAY=MO,WE,FR')).toBe('Cada lunes, miércoles y viernes');
     expect(formatRRuleEs('FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=-1')).toBe('Último día cada 3 meses');
     expect(formatRRuleEs('FREQ=YEARLY')).toBe('Cada año');
     expect(formatRRuleEs(null)).toBe('Sin repetición');
+  });
+
+  it('expands multi-day weekly rules without ghost occurrences when dtstart is not in BYDAY', () => {
+    // 2026-12-02 is Wednesday; TU/TH rule must start on Thursday 2026-12-03, never Wednesday
+    const rrule = buildWeeklyRRule(['TH', 'TU']);
+    expect(rrule).toBe('FREQ=WEEKLY;BYDAY=TU,TH');
+    expect(isSimpleWeeklyRule(rrule)).toBe(true);
+    expect(extractWeeklyByDays(rrule)).toEqual(['TU', 'TH']);
+    expect(getWeekdayCodeFromIsoDate('2026-12-02')).toBe('WE');
+    expect(classifyCadence(rrule)).toBe('routine');
+
+    const dates = expandOccurrences(rrule, '2026-12-02', '2026-12-02', '2026-12-15');
+    expect(dates).toEqual(['2026-12-03', '2026-12-08', '2026-12-10', '2026-12-15']);
   });
 });
 
@@ -165,6 +183,88 @@ describe('listUtils', () => {
     expect(grouped.beyondUpcomingCount).toBe(1);
     expect(grouped.noDate.map((i) => i.id)).toEqual(['no-date']);
     expect(grouped.finished.map((i) => i.id)).toEqual(['done-1', 'omitted-1']);
+  });
+
+  it('deduplicates recurring series in Hoy/Próximos to only the nearest pending occurrence', () => {
+    const seriesItems: OnTrackItem[] = [
+      // Overdue instance of weekly series must stay in overdue
+      makeItem({
+        id: 'weekly-overdue',
+        series_id: 'series-weekly',
+        due_date: '2026-11-28',
+        cadence: 'routine',
+        title: 'Gym',
+      }),
+      // Three future/current pending occurrences of the same weekly series
+      makeItem({
+        id: 'weekly-today',
+        series_id: 'series-weekly',
+        due_date: '2026-12-01',
+        cadence: 'routine',
+        title: 'Gym',
+      }),
+      makeItem({
+        id: 'weekly-thu',
+        series_id: 'series-weekly',
+        due_date: '2026-12-03',
+        cadence: 'routine',
+        title: 'Gym',
+      }),
+      makeItem({
+        id: 'weekly-far',
+        series_id: 'series-weekly',
+        due_date: '2026-12-15',
+        cadence: 'routine',
+        title: 'Gym',
+      }),
+      // Daily series with multiple future occurrences
+      makeItem({
+        id: 'daily-1',
+        series_id: 'series-daily',
+        due_date: '2026-12-02',
+        is_daily: true,
+        cadence: 'routine',
+        title: 'Tomar agua',
+      }),
+      makeItem({
+        id: 'daily-2',
+        series_id: 'series-daily',
+        due_date: '2026-12-03',
+        is_daily: true,
+        cadence: 'routine',
+        title: 'Tomar agua',
+      }),
+      makeItem({
+        id: 'daily-far',
+        series_id: 'series-daily',
+        due_date: '2026-12-20',
+        is_daily: true,
+        cadence: 'routine',
+        title: 'Tomar agua',
+      }),
+    ];
+
+    const grouped = groupItemsForListView(seriesItems, '2026-12-01', { showAllUpcoming: true });
+    expect(grouped.overdue.map((i) => i.id)).toEqual(['weekly-overdue']);
+    expect(grouped.today.map((i) => i.id)).toEqual(['weekly-today']);
+    expect(grouped.upcomingDays.flatMap((g) => g.items.map((i) => i.id))).toEqual(['daily-1']);
+    expect(grouped.beyondUpcomingCount).toBe(0);
+
+    // Completing weekly-today reveals only weekly-thu as the next pending occurrence
+    const afterCompleting = seriesItems.map((item) =>
+      item.id === 'weekly-today'
+        ? { ...item, status: 'completed' as const, completed_at: '2026-12-01T18:00:00Z' }
+        : item,
+    );
+    const groupedAfter = groupItemsForListView(afterCompleting, '2026-12-01', {
+      showAllUpcoming: true,
+    });
+    expect(groupedAfter.today).toEqual([]);
+    expect(groupedAfter.upcomingDays.flatMap((g) => g.items.map((i) => i.id))).toEqual([
+      'daily-1',
+      'weekly-thu',
+    ]);
+    expect(groupedAfter.finished.map((i) => i.id)).toEqual(['weekly-today']);
   });
 });
 

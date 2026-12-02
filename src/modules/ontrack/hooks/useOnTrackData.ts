@@ -214,6 +214,7 @@ export function useOnTrackData() {
         notes: string | null;
         typeId: string | null;
         rrule: string;
+        dtstart?: string;
         dueTime: string | null;
         alertsConfig: OnTrackAlertConfig[];
       },

@@ -15,7 +15,15 @@ import {
 } from '@/modules/ontrack/types';
 import { formatAlertConfigEs } from '@/modules/ontrack/utils/alertUtils';
 import { formatTime12hEs, normalizeTimeHHMM } from '@/modules/ontrack/utils/dateUtils';
-import { formatRRuleEs } from '@/modules/ontrack/utils/rruleUtils';
+import {
+  buildWeeklyRRule,
+  extractWeeklyByDays,
+  formatRRuleEs,
+  isSimpleWeeklyRule,
+  type RRuleWeekdayCode,
+  sortWeekdayCodes,
+  WEEKDAY_CHIP_OPTIONS,
+} from '@/modules/ontrack/utils/rruleUtils';
 import { AppText, Button, SurfaceCard, TextField, TimePickerField } from '@/shared/ui';
 
 export interface TypesManagerModalProps {
@@ -112,6 +120,21 @@ export function TypesManagerModal({
     setDefaultAlerts([...typeItem.default_alerts]);
     setFormError(null);
     setPropagatePromptCount(null);
+  };
+
+  const isDefaultWeekly = isSimpleWeeklyRule(defaultRRule);
+  const defaultWeeklyDays = isDefaultWeekly ? extractWeeklyByDays(defaultRRule) : [];
+
+  const handleToggleTypeWeeklyDay = (code: RRuleWeekdayCode) => {
+    const exists = defaultWeeklyDays.includes(code);
+    if (exists) {
+      if (defaultWeeklyDays.length <= 1) {
+        return;
+      }
+      setDefaultRRule(buildWeeklyRRule(defaultWeeklyDays.filter((d) => d !== code)));
+      return;
+    }
+    setDefaultRRule(buildWeeklyRRule(sortWeekdayCodes([...defaultWeeklyDays, code])));
   };
 
   const toggleAlertOption = (config: OnTrackAlertConfig) => {
@@ -280,15 +303,63 @@ export function TypesManagerModal({
                 <View style={styles.section}>
                   <AppText variant="label">Repetición por defecto</AppText>
                   <View style={styles.chipRow}>
-                    {RRULE_OPTIONS.map((opt) => (
-                      <Button
-                        key={opt.label}
-                        label={opt.label}
-                        variant={defaultRRule === opt.value ? 'primary' : 'secondary'}
-                        onPress={() => setDefaultRRule(opt.value)}
-                      />
-                    ))}
+                    {RRULE_OPTIONS.map((opt) => {
+                      const active =
+                        opt.value === 'FREQ=WEEKLY' ? isDefaultWeekly : defaultRRule === opt.value;
+                      return (
+                        <Button
+                          key={opt.label}
+                          label={opt.label}
+                          variant={active ? 'primary' : 'secondary'}
+                          onPress={() =>
+                            setDefaultRRule(
+                              opt.value === 'FREQ=WEEKLY'
+                                ? buildWeeklyRRule(
+                                    defaultWeeklyDays.length > 0 ? defaultWeeklyDays : ['MO'],
+                                  )
+                                : opt.value,
+                            )
+                          }
+                        />
+                      );
+                    })}
                   </View>
+
+                  {isDefaultWeekly ? (
+                    <View style={styles.weekdaySection}>
+                      <View style={styles.weekdayChipsRow}>
+                        {WEEKDAY_CHIP_OPTIONS.map((day) => {
+                          const selected = defaultWeeklyDays.includes(day.code);
+                          return (
+                            <Pressable
+                              key={day.code}
+                              accessibilityRole="checkbox"
+                              accessibilityLabel={day.fullLabel}
+                              accessibilityState={{ checked: selected }}
+                              onPress={() => handleToggleTypeWeeklyDay(day.code)}
+                              style={[
+                                styles.weekdayChip,
+                                {
+                                  backgroundColor: selected ? colors.brand : colors.surface,
+                                  borderColor: selected ? colors.brand : colors['border-subtle'],
+                                },
+                              ]}
+                            >
+                              <AppText
+                                variant={selected ? 'label' : 'body-sm'}
+                                tone={selected ? 'onBrand' : 'primary'}
+                              >
+                                {day.shortLabel}
+                              </AppText>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                      <AppText variant="caption" tone="tertiary">
+                        {formatRRuleEs(defaultRRule)}
+                      </AppText>
+                    </View>
+                  ) : null}
                 </View>
 
                 <TimePickerField
@@ -540,6 +611,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: tokens.space['2'],
+  },
+  weekdaySection: {
+    gap: tokens.space['1'],
+    paddingTop: tokens.space['1'],
+  },
+  weekdayChipsRow: {
+    flexDirection: 'row',
+    gap: tokens.space['1'],
+  },
+  weekdayChip: {
+    flex: 1,
+    minHeight: tokens.layout.minTouchTarget,
+    borderRadius: tokens.radius.md,
+    borderWidth: tokens.border.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dot: {
     width: 10,
