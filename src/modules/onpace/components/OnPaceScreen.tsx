@@ -21,13 +21,13 @@ import { formatMonthTitleEs, getDaysInMonth } from '@/modules/onpace/utils/month
 import { buildMonthlyPulseSeries } from '@/modules/onpace/utils/pulseUtils';
 import { AppText, Button, StatusBadge, SurfaceCard } from '@/shared/ui';
 
-const DESKTOP_LABEL_WIDTH = 148;
+const DESKTOP_LABEL_WIDTH = 128;
 const MOBILE_LABEL_WIDTH = 112;
 const MOBILE_CELL_STEP = 32;
 
 /**
  * Main OnPace screen:
- * - >= 600 px: open two-page monthly journal (left 65%: Pulse + Matrix + Daily Reflections; right 35%: Mantra + Goals)
+ * - >= 600 px: open two-page monthly journal (left ~66%: Pulse + Matrix + Daily Reflections; right ~34%: Mantra + Goals)
  * - < 600 px: segmented [Hoy | Mes] flow with quick 48x48dp daily logging and synchronized horizontal monthly matrix.
  */
 export function OnPaceScreen() {
@@ -70,6 +70,43 @@ export function OnPaceScreen() {
     }
   };
 
+  const renderMonthNavigator = () => (
+    <View style={styles.monthNav}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Mes anterior"
+        onPress={data.goPrevMonth}
+        style={[
+          styles.navIconBtn,
+          { backgroundColor: colors.surface, borderColor: colors['border-subtle'] },
+        ]}
+      >
+        <ChevronLeft size={tokens.icon.size.md} color={colors['text-primary']} />
+      </Pressable>
+
+      <AppText variant="title-3" style={styles.monthTitle}>
+        {formatMonthTitleEs(data.monthStart)}
+      </AppText>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Mes siguiente"
+        disabled={!data.canGoNext}
+        onPress={data.goNextMonth}
+        style={[
+          styles.navIconBtn,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors['border-subtle'],
+            opacity: data.canGoNext ? 1 : 0.35,
+          },
+        ]}
+      >
+        <ChevronRight size={tokens.icon.size.md} color={colors['text-primary']} />
+      </Pressable>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       {/* Single unified module header */}
@@ -90,7 +127,17 @@ export function OnPaceScreen() {
           </AppText>
         </View>
 
-        {isMobile ? (
+        {!isMobile ? (
+          <View style={styles.desktopHeaderActions}>
+            {renderMonthNavigator()}
+            <Button
+              label="Hábitos y campos"
+              variant="secondary"
+              icon={<SlidersHorizontal size={tokens.icon.size.sm} color={colors['text-primary']} />}
+              onPress={() => setManageOpen(true)}
+            />
+          </View>
+        ) : (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Opciones de OnPace"
@@ -109,13 +156,6 @@ export function OnPaceScreen() {
               color={mobileMenuOpen ? colors['brand-text'] : colors['text-primary']}
             />
           </Pressable>
-        ) : (
-          <Button
-            label="Hábitos y campos"
-            variant="secondary"
-            icon={<SlidersHorizontal size={tokens.icon.size.sm} color={colors['text-primary']} />}
-            onPress={() => setManageOpen(true)}
-          />
         )}
       </View>
 
@@ -135,44 +175,10 @@ export function OnPaceScreen() {
         </SurfaceCard>
       ) : null}
 
-      {/* Month navigator < Mes Año > + mobile [Hoy | Mes] toggle */}
-      <View style={styles.controlsBar}>
-        <View style={styles.monthNav}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Mes anterior"
-            onPress={data.goPrevMonth}
-            style={[
-              styles.navIconBtn,
-              { backgroundColor: colors.surface, borderColor: colors['border-subtle'] },
-            ]}
-          >
-            <ChevronLeft size={tokens.icon.size.md} color={colors['text-primary']} />
-          </Pressable>
-
-          <AppText variant="title-3" style={styles.monthTitle}>
-            {formatMonthTitleEs(data.monthStart)}
-          </AppText>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Mes siguiente"
-            disabled={!data.canGoNext}
-            onPress={data.goNextMonth}
-            style={[
-              styles.navIconBtn,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors['border-subtle'],
-                opacity: data.canGoNext ? 1 : 0.35,
-              },
-            ]}
-          >
-            <ChevronRight size={tokens.icon.size.md} color={colors['text-primary']} />
-          </Pressable>
-        </View>
-
-        {isMobile ? (
+      {/* Mobile controls bar: < Mes Año > + [Hoy | Mes] toggle */}
+      {isMobile ? (
+        <View style={styles.controlsBar}>
+          {renderMonthNavigator()}
           <View style={styles.segmentRow}>
             <Button
               label="Hoy"
@@ -185,8 +191,8 @@ export function OnPaceScreen() {
               onPress={() => setMobileTab('month')}
             />
           </View>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
 
       {/* Error banner */}
       {data.error || actionError ? (
@@ -470,17 +476,23 @@ const styles = StyleSheet.create({
     borderWidth: tokens.border.hairline,
     opacity: 0.6,
   },
+  desktopHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: tokens.space['3'],
+  },
   desktopSplit: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: tokens.space['5'],
   },
   leftColumn: {
-    flex: 65,
+    flex: 66,
     gap: tokens.space['4'],
   },
   rightColumn: {
-    flex: 35,
+    flex: 34,
     gap: tokens.space['4'],
   },
   mobileMonthStack: {

@@ -45,7 +45,14 @@ export default function ModuleRoute() {
   const ModuleScreen = moduleDefinition.Screen;
 
   return (
-    <ScreenContainer edges={['top', 'left', 'right']}>
+    <ScreenContainer
+      edges={['top', 'left', 'right']}
+      contentStyle={
+        moduleDefinition.contentMaxWidth
+          ? { maxWidth: moduleDefinition.contentMaxWidth }
+          : undefined
+      }
+    >
       <ModuleScreen />
     </ScreenContainer>
   );

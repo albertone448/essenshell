@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
 import { type OnPaceHabit } from '@/modules/onpace/types';
@@ -17,7 +17,7 @@ export interface HabitMatrixProps {
   onToggleHabit: (habitId: string, isoDate: string) => void;
 }
 
-export const MATRIX_ROW_HEIGHT = 34;
+export const MATRIX_ROW_HEIGHT = 32;
 export const MATRIX_HEADER_HEIGHT = 30;
 
 /** Fixed left column rendering habit labels aligned with HabitMatrix rows. */
@@ -47,8 +47,9 @@ export function HabitMatrixLabels({
 }
 
 /**
- * Graph-paper habit matrix (days 1..D) rendered as filled square cells (no checkmarks).
- * Future days are dimmed and locked; past months are strictly read-only.
+ * Graph-paper habit matrix (days 1..D) rendered as crisp filled square cells (no checkmarks).
+ * Today is highlighted only in the header and with a subtle accent border on unchecked cells
+ * (no vertical background band). Future days remain visible in the grid at 0.4 opacity and locked.
  */
 export function HabitMatrixGrid({
   monthStart,
@@ -68,7 +69,7 @@ export function HabitMatrixGrid({
   }
 
   const colWidth = gridWidth / days.length;
-  const squareSize = Math.max(12, Math.min(22, Math.floor(colWidth - 4)));
+  const squareSize = Math.max(16, Math.min(26, Math.floor(colWidth - 2)));
 
   return (
     <View style={{ width: gridWidth }}>
@@ -90,19 +91,30 @@ export function HabitMatrixGrid({
               onPress={() => onSelectDay(isoDate)}
               style={[
                 styles.headerCell,
-                {
-                  width: colWidth,
-                  backgroundColor: isSelected ? colors['brand-subtle'] : 'transparent',
-                },
+                { width: colWidth },
+                Platform.OS === 'web'
+                  ? { cursor: isFuture ? 'not-allowed' : 'pointer' }
+                  : undefined,
               ]}
             >
-              <AppText
-                variant="caption"
-                tone={isSelected || isToday ? 'brand' : isFuture ? 'tertiary' : 'secondary'}
-                style={[styles.dayNumText, isFuture ? styles.dimmed : undefined]}
+              <View
+                style={[
+                  styles.dayBadge,
+                  isToday
+                    ? { backgroundColor: colors['brand-subtle'], borderColor: colors.brand }
+                    : isSelected
+                      ? { borderColor: colors['border-strong'] }
+                      : { borderColor: 'transparent' },
+                ]}
               >
-                {idx + 1}
-              </AppText>
+                <AppText
+                  variant={isToday || isSelected ? 'label' : 'caption'}
+                  tone={isToday || isSelected ? 'brand' : isFuture ? 'tertiary' : 'secondary'}
+                  style={[styles.dayNumText, isFuture ? styles.dimmed : undefined]}
+                >
+                  {idx + 1}
+                </AppText>
+              </View>
             </Pressable>
           );
         })}
@@ -115,8 +127,8 @@ export function HabitMatrixGrid({
             const dayState = getDayState(isoDate, todayIso);
             const isEditable = dayState === 'editable';
             const isFuture = dayState === 'future';
+            const isToday = isoDate === todayIso;
             const isChecked = loggedKeySet.has(`${habit.id}:${isoDate}`);
-            const isSelectedCol = isoDate === selectedDayIso;
 
             return (
               <Pressable
@@ -128,32 +140,40 @@ export function HabitMatrixGrid({
                 onPress={() => onToggleHabit(habit.id, isoDate)}
                 style={[
                   styles.cellSlot,
-                  {
-                    width: colWidth,
-                    backgroundColor: isSelectedCol ? colors['surface-sunken'] : 'transparent',
-                  },
+                  { width: colWidth },
+                  Platform.OS === 'web'
+                    ? { cursor: isEditable ? 'pointer' : 'not-allowed' }
+                    : undefined,
                 ]}
               >
-                <View
-                  style={[
-                    styles.square,
-                    {
-                      width: squareSize,
-                      height: squareSize,
-                      backgroundColor: isChecked
-                        ? colors.brand
-                        : isFuture
-                          ? 'transparent'
-                          : colors.surface,
-                      borderColor: isChecked
-                        ? colors.brand
-                        : isFuture
-                          ? colors['border-subtle']
-                          : colors['border-strong'],
-                      opacity: isFuture ? 0.35 : 1,
-                    },
-                  ]}
-                />
+                {({ hovered }) => (
+                  <View
+                    style={[
+                      styles.square,
+                      {
+                        width: squareSize,
+                        height: squareSize,
+                        backgroundColor: isChecked
+                          ? colors.brand
+                          : isFuture
+                            ? colors['surface-sunken']
+                            : hovered && isEditable
+                              ? colors['brand-subtle']
+                              : colors.surface,
+                        borderColor: isChecked
+                          ? colors.brand
+                          : isFuture
+                            ? colors['border-subtle']
+                            : isToday
+                              ? colors.brand
+                              : hovered && isEditable
+                                ? colors.brand
+                                : colors['border-strong'],
+                        opacity: isFuture ? 0.4 : 1,
+                      },
+                    ]}
+                  />
+                )}
               </Pressable>
             );
           })}
@@ -185,10 +205,19 @@ const styles = StyleSheet.create({
     height: MATRIX_HEADER_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: tokens.radius.xs,
+  },
+  dayBadge: {
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 2,
+    borderRadius: 3,
+    borderWidth: tokens.border.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dayNumText: {
     fontSize: 11,
+    lineHeight: 14,
   },
   dimmed: {
     opacity: 0.4,
@@ -199,7 +228,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   square: {
-    borderRadius: tokens.radius.xs,
+    borderRadius: 3,
     borderWidth: tokens.border.hairline,
   },
 });

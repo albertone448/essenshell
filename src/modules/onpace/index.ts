@@ -12,5 +12,6 @@ export const onpaceModule: ModuleDefinition = {
   route: '/modules/onpace',
   telegramTag: 'OnPace',
   Screen: OnPaceScreen,
+  contentMaxWidth: 1440,
   getHomeSummary: getOnPaceHomeSummary,
 };

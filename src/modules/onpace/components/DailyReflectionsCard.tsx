@@ -62,6 +62,7 @@ function ReflectionFieldInput({
       </View>
       <TextField
         label={field.name}
+        hideLabel
         placeholder="Escribe libremente sobre tu día..."
         value={autosave.value}
         onChangeText={autosave.onChangeText}

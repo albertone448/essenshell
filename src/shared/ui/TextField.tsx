@@ -13,6 +13,7 @@ import { AppText } from '@/shared/ui/AppText';
 
 export interface TextFieldProps extends TextInputProps {
   label: string;
+  hideLabel?: boolean;
   helperText?: string;
   errorText?: string;
   disabled?: boolean;
@@ -22,6 +23,7 @@ export interface TextFieldProps extends TextInputProps {
 /** Accessible labeled text input with focus ring, error state, and 48dp minimum height. */
 export function TextField({
   label,
+  hideLabel = false,
   helperText,
   errorText,
   disabled = false,
@@ -56,9 +58,11 @@ export function TextField({
 
   return (
     <View style={[styles.wrapper, containerStyle]}>
-      <AppText variant="label" tone={disabled ? 'tertiary' : 'primary'}>
-        {label}
-      </AppText>
+      {!hideLabel ? (
+        <AppText variant="label" tone={disabled ? 'tertiary' : 'primary'}>
+          {label}
+        </AppText>
+      ) : null}
 
       <View
         style={[

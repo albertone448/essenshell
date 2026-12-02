@@ -22,6 +22,8 @@ export interface ModuleDefinition {
   route: string;
   telegramTag: string;
   Screen: ComponentType;
+  /** Optional custom maxWidth override for wide-canvas modules (e.g. OnPace 1440px). */
+  contentMaxWidth?: number;
   /** Optional public summary interface displayed on the Home card. */
   getHomeSummary?: () => Promise<ModuleHomeSummary>;
 }
