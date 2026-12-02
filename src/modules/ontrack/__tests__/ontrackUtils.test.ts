@@ -1,5 +1,9 @@
 import { type OnTrackItem, type OnTrackType } from '@/modules/ontrack/types';
-import { computeAlertFireAt, formatAlertConfigEs } from '@/modules/ontrack/utils/alertUtils';
+import {
+  computeAlertFireAt,
+  formatAlertConfigEs,
+  sanitizeAlertsForDueTime,
+} from '@/modules/ontrack/utils/alertUtils';
 import { buildMonthGrid, buildWeekDates } from '@/modules/ontrack/utils/calendarUtils';
 import { formatTime12hEs, getTodayIsoInTimezone } from '@/modules/ontrack/utils/dateUtils';
 import { groupItemsForListView } from '@/modules/ontrack/utils/listUtils';
@@ -119,7 +123,36 @@ describe('alertUtils & dateUtils', () => {
     expect(formatAlertConfigEs({ unit: 'days', value: 0, at_time: null }, '07:00')).toBe(
       'El mismo día · 7:00 a. m.',
     );
+    expect(formatAlertConfigEs({ unit: 'days', value: 1, at_time: '14:00' }, '07:00')).toBe(
+      '1 día antes · 2:00 p. m.',
+    );
     expect(formatAlertConfigEs({ unit: 'hours', value: 2, at_time: null })).toBe('2 horas antes');
+  });
+
+  it('computes custom at_time on day-based alerts and excludes hour/minute alerts when dueTime is null', () => {
+    const customFireAt = computeAlertFireAt({
+      dueDate: '2026-12-10',
+      dueTime: null,
+      alert: { unit: 'days', value: 1, at_time: '14:00' },
+      timezone: 'America/Costa_Rica',
+      defaultAlertTime: '07:00',
+    });
+    // 2026-12-09 14:00 UTC-6 == 2026-12-09T20:00:00.000Z
+    expect(customFireAt.toISOString()).toBe('2026-12-09T20:00:00.000Z');
+
+    const mixedAlerts = [
+      { unit: 'days' as const, value: 1, at_time: '14:00' },
+      { unit: 'days' as const, value: 0, at_time: null },
+      { unit: 'hours' as const, value: 1, at_time: null },
+      { unit: 'minutes' as const, value: 30, at_time: null },
+    ];
+
+    expect(sanitizeAlertsForDueTime(mixedAlerts, null)).toEqual([
+      { unit: 'days', value: 1, at_time: '14:00' },
+      { unit: 'days', value: 0, at_time: null },
+    ]);
+
+    expect(sanitizeAlertsForDueTime(mixedAlerts, '15:30')).toEqual(mixedAlerts);
   });
 
   it('resolves today civil date in Costa Rica timezone', () => {

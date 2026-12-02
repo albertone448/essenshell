@@ -1,8 +1,9 @@
-import { Plus, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
+import { AlertsEditor } from '@/modules/ontrack/components/AlertsEditor';
 import { resolveCategorySwatch } from '@/modules/ontrack/components/colorHelpers';
 import {
   type OnTrackAlertConfig,
@@ -11,7 +12,7 @@ import {
   type OnTrackSeries,
   type OnTrackType,
 } from '@/modules/ontrack/types';
-import { formatAlertConfigEs } from '@/modules/ontrack/utils/alertUtils';
+import { sanitizeAlertsForDueTime } from '@/modules/ontrack/utils/alertUtils';
 import { normalizeTimeHHMM } from '@/modules/ontrack/utils/dateUtils';
 import {
   buildWeeklyRRule,
@@ -65,16 +66,6 @@ const RRULE_PRESETS: readonly { label: string; value: string | null }[] = [
   { label: 'Mensual', value: 'FREQ=MONTHLY' },
   { label: 'Último día c/3m', value: 'FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=-1' },
   { label: 'Anual', value: 'FREQ=YEARLY' },
-];
-
-const ALERT_PRESETS: readonly { label: string; config: OnTrackAlertConfig }[] = [
-  { label: 'El mismo día', config: { unit: 'days', value: 0, at_time: null } },
-  { label: '1 día antes', config: { unit: 'days', value: 1, at_time: null } },
-  { label: '3 días antes', config: { unit: 'days', value: 3, at_time: null } },
-  { label: '7 días antes', config: { unit: 'days', value: 7, at_time: null } },
-  { label: '1 hora antes', config: { unit: 'hours', value: 1, at_time: null } },
-  { label: '30 min antes', config: { unit: 'minutes', value: 30, at_time: null } },
-  { label: '15 min antes', config: { unit: 'minutes', value: 15, at_time: null } },
 ];
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -166,12 +157,11 @@ export function ItemFormModal({
   );
   const [alertsConfig, setAlertsConfig] = useState<OnTrackAlertConfig[]>(
     mode === 'edit-item'
-      ? [...(initialItem?.alerts_config ?? [])]
+      ? sanitizeAlertsForDueTime(initialItem?.alerts_config ?? [], initialItem?.due_time)
       : mode === 'edit-series'
-        ? [...(initialSeries?.alerts_config ?? [])]
+        ? sanitizeAlertsForDueTime(initialSeries?.alerts_config ?? [], initialSeries?.due_time)
         : [],
   );
-  const [alertPickerOpen, setAlertPickerOpen] = useState(false);
   const [notes, setNotes] = useState(
     mode === 'edit-item'
       ? (initialItem?.notes ?? '')
@@ -250,23 +240,16 @@ export function ItemFormModal({
           setRrule(selected.default_rrule);
         }
       }
+      const resolvedTime = selected.default_time
+        ? (normalizeTimeHHMM(selected.default_time) ?? '')
+        : dueTime;
       if (selected.default_time) {
-        setDueTime(normalizeTimeHHMM(selected.default_time) ?? '');
+        setDueTime(resolvedTime);
       }
       if (selected.default_alerts.length > 0) {
-        setAlertsConfig([...selected.default_alerts]);
+        setAlertsConfig(sanitizeAlertsForDueTime(selected.default_alerts, resolvedTime || null));
       }
     }
-  };
-
-  const handleAddAlert = (config: OnTrackAlertConfig) => {
-    const duplicate = alertsConfig.some(
-      (a) => a.unit === config.unit && a.value === config.value && a.at_time === config.at_time,
-    );
-    if (!duplicate) {
-      setAlertsConfig((prev) => [...prev, config]);
-    }
-    setAlertPickerOpen(false);
   };
 
   const handleSave = async () => {
@@ -313,7 +296,7 @@ export function ItemFormModal({
         dueTime: normalizedTime,
         typeId,
         rrule: dueDate ? rrule : null,
-        alertsConfig: dueDate ? alertsConfig : [],
+        alertsConfig: dueDate ? sanitizeAlertsForDueTime(alertsConfig, normalizedTime) : [],
         notes: notes.trim().length > 0 ? notes.trim() : null,
       });
       onClose();
@@ -444,7 +427,12 @@ export function ItemFormModal({
                 label="Hora (opcional)"
                 value={dueTime || null}
                 allowClear
-                onChange={(nextTime) => setDueTime(nextTime ?? '')}
+                onChange={(nextTime) => {
+                  setDueTime(nextTime ?? '');
+                  if (!nextTime) {
+                    setAlertsConfig((prev) => sanitizeAlertsForDueTime(prev, null));
+                  }
+                }}
               />
             ) : null}
 
@@ -539,61 +527,12 @@ export function ItemFormModal({
             ) : null}
 
             {dueDate ? (
-              <View style={styles.section}>
-                <View style={styles.labelWithBadge}>
-                  <AppText variant="label">Avisos por Telegram</AppText>
-                  <Button
-                    label="Aviso"
-                    variant="secondary"
-                    icon={<Plus size={14} color={colors['text-primary']} />}
-                    onPress={() => setAlertPickerOpen((prev) => !prev)}
-                  />
-                </View>
-
-                {alertsConfig.length === 0 ? (
-                  <AppText variant="body-sm" tone="tertiary">
-                    Sin avisos programados.
-                  </AppText>
-                ) : (
-                  <View style={styles.chipRow}>
-                    {alertsConfig.map((alert, index) => (
-                      <Pressable
-                        key={`${alert.unit}-${alert.value}-${index}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Quitar aviso ${formatAlertConfigEs(alert, defaultAlertTime)}`}
-                        onPress={() =>
-                          setAlertsConfig((prev) => prev.filter((_, i) => i !== index))
-                        }
-                        style={[
-                          styles.alertChip,
-                          {
-                            backgroundColor: colors['surface-sunken'],
-                            borderColor: colors['border-subtle'],
-                          },
-                        ]}
-                      >
-                        <AppText variant="caption">
-                          {formatAlertConfigEs(alert, defaultAlertTime)}
-                        </AppText>
-                        <X size={12} color={colors['text-secondary']} />
-                      </Pressable>
-                    ))}
-                  </View>
-                )}
-
-                {alertPickerOpen ? (
-                  <View style={styles.chipRow}>
-                    {ALERT_PRESETS.map((preset) => (
-                      <Button
-                        key={preset.label}
-                        label={preset.label}
-                        variant="secondary"
-                        onPress={() => handleAddAlert(preset.config)}
-                      />
-                    ))}
-                  </View>
-                ) : null}
-              </View>
+              <AlertsEditor
+                alerts={alertsConfig}
+                hasFixedTime={Boolean(dueTime)}
+                defaultAlertTime={defaultAlertTime}
+                onChange={setAlertsConfig}
+              />
             ) : null}
 
             <TextField

@@ -78,6 +78,25 @@ export function computeAlertFireAt(params: {
   return new Date(anchorUtc.getTime() - deltaMs);
 }
 
+/**
+ * Filters and normalizes relative alerts against the item's due_time:
+ * - Hour/minute alerts require a fixed due_time and are excluded when due_time is null.
+ * - Day-based alerts preserve optional per-alert at_time overrides (normalized to HH:mm or null).
+ */
+export function sanitizeAlertsForDueTime(
+  alerts: readonly OnTrackAlertConfig[],
+  dueTime: string | null | undefined,
+): OnTrackAlertConfig[] {
+  const hasFixedTime = Boolean(normalizeTimeHHMM(dueTime));
+  return alerts
+    .filter((alert) => alert.unit === 'days' || hasFixedTime)
+    .map((alert) => ({
+      unit: alert.unit,
+      value: alert.value,
+      at_time: alert.unit === 'days' ? normalizeTimeHHMM(alert.at_time) : null,
+    }));
+}
+
 /** Formats an alert config in natural Spanish for chips and detail sheets. */
 export function formatAlertConfigEs(
   alert: OnTrackAlertConfig,

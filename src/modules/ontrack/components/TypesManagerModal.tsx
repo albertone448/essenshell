@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
+import { AlertsEditor } from '@/modules/ontrack/components/AlertsEditor';
 import {
   CATEGORY_COLOR_OPTIONS,
   resolveCategorySwatch,
@@ -13,7 +14,7 @@ import {
   type OnTrackCategoryColor,
   type OnTrackType,
 } from '@/modules/ontrack/types';
-import { formatAlertConfigEs } from '@/modules/ontrack/utils/alertUtils';
+import { formatAlertConfigEs, sanitizeAlertsForDueTime } from '@/modules/ontrack/utils/alertUtils';
 import { formatTime12hEs, normalizeTimeHHMM } from '@/modules/ontrack/utils/dateUtils';
 import {
   buildWeeklyRRule,
@@ -62,14 +63,6 @@ const RRULE_OPTIONS: readonly { label: string; value: string | null }[] = [
   { label: 'Semanal', value: 'FREQ=WEEKLY' },
   { label: 'Mensual', value: 'FREQ=MONTHLY' },
   { label: 'Anual', value: 'FREQ=YEARLY' },
-];
-
-const ALERT_OPTIONS: readonly { label: string; config: OnTrackAlertConfig }[] = [
-  { label: 'El mismo día', config: { unit: 'days', value: 0, at_time: null } },
-  { label: '1 día antes', config: { unit: 'days', value: 1, at_time: null } },
-  { label: '3 días antes', config: { unit: 'days', value: 3, at_time: null } },
-  { label: '7 días antes', config: { unit: 'days', value: 7, at_time: null } },
-  { label: '1 hora antes', config: { unit: 'hours', value: 1, at_time: null } },
 ];
 
 export function TypesManagerModal({
@@ -135,17 +128,6 @@ export function TypesManagerModal({
       return;
     }
     setDefaultRRule(buildWeeklyRRule(sortWeekdayCodes([...defaultWeeklyDays, code])));
-  };
-
-  const toggleAlertOption = (config: OnTrackAlertConfig) => {
-    const exists = defaultAlerts.some((a) => a.unit === config.unit && a.value === config.value);
-    if (exists) {
-      setDefaultAlerts((prev) =>
-        prev.filter((a) => !(a.unit === config.unit && a.value === config.value)),
-      );
-    } else {
-      setDefaultAlerts((prev) => [...prev, config]);
-    }
   };
 
   const commitSave = async (propagateToPending: boolean) => {
@@ -367,27 +349,21 @@ export function TypesManagerModal({
                   helperText="Déjalo vacío para elementos de todo el día."
                   value={defaultTime || null}
                   allowClear
-                  onChange={(nextTime) => setDefaultTime(nextTime ?? '')}
+                  onChange={(nextTime) => {
+                    setDefaultTime(nextTime ?? '');
+                    if (!nextTime) {
+                      setDefaultAlerts((prev) => sanitizeAlertsForDueTime(prev, null));
+                    }
+                  }}
                 />
 
-                <View style={styles.section}>
-                  <AppText variant="label">Avisos por defecto</AppText>
-                  <View style={styles.chipRow}>
-                    {ALERT_OPTIONS.map((opt) => {
-                      const active = defaultAlerts.some(
-                        (a) => a.unit === opt.config.unit && a.value === opt.config.value,
-                      );
-                      return (
-                        <Button
-                          key={opt.label}
-                          label={opt.label}
-                          variant={active ? 'primary' : 'secondary'}
-                          onPress={() => toggleAlertOption(opt.config)}
-                        />
-                      );
-                    })}
-                  </View>
-                </View>
+                <AlertsEditor
+                  label="Avisos por defecto"
+                  alerts={defaultAlerts}
+                  hasFixedTime={Boolean(defaultTime)}
+                  defaultAlertTime={defaultAlertTime}
+                  onChange={setDefaultAlerts}
+                />
 
                 {propagatePromptCount !== null ? (
                   <View

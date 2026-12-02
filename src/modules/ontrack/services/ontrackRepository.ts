@@ -7,7 +7,7 @@ import {
   type OnTrackSeries,
   type OnTrackType,
 } from '@/modules/ontrack/types';
-import { computeAlertFireAt } from '@/modules/ontrack/utils/alertUtils';
+import { computeAlertFireAt, sanitizeAlertsForDueTime } from '@/modules/ontrack/utils/alertUtils';
 import {
   addDaysToIsoDate,
   getTodayIsoInTimezone,
@@ -76,8 +76,13 @@ function buildAlertInsertRows(params: {
     return [];
   }
 
+  const safeAlerts = sanitizeAlertsForDueTime(params.alertsConfig, params.dueTime);
+  if (safeAlerts.length === 0) {
+    return [];
+  }
+
   const nowMs = Date.now();
-  return params.alertsConfig
+  return safeAlerts
     .map((alert) => {
       const fireAt = computeAlertFireAt({
         dueDate: params.dueDate!,
@@ -160,6 +165,9 @@ export async function createItemOrSeries(input: CreateOnTrackInput): Promise<voi
   const cleanNotes = input.notes?.trim() ? input.notes.trim() : null;
   const normalizedRRule = normalizeRRuleString(input.rrule);
   const dueTimeDb = input.dueDate ? toDbTime(input.dueTime) : null;
+  const sanitizedAlerts = input.dueDate
+    ? sanitizeAlertsForDueTime(input.alertsConfig, dueTimeDb)
+    : [];
 
   if (normalizedRRule && input.dueDate) {
     const cadence = classifyCadence(normalizedRRule);
@@ -179,7 +187,7 @@ export async function createItemOrSeries(input: CreateOnTrackInput): Promise<voi
         rrule: normalizedRRule,
         dtstart: input.dueDate,
         due_time: dueTimeDb,
-        alerts_config: input.alertsConfig,
+        alerts_config: sanitizedAlerts,
         cadence,
         is_daily: daily,
         materialized_until: materializedUntil,
@@ -211,7 +219,7 @@ export async function createItemOrSeries(input: CreateOnTrackInput): Promise<voi
       type_id: input.typeId,
       due_date: occDate,
       due_time: dueTimeDb,
-      alerts_config: input.alertsConfig,
+      alerts_config: sanitizedAlerts,
       cadence,
       is_daily: daily,
       status: 'pending',
@@ -234,7 +242,7 @@ export async function createItemOrSeries(input: CreateOnTrackInput): Promise<voi
         itemId: row.id,
         dueDate: row.due_date,
         dueTime: row.due_time,
-        alertsConfig: input.alertsConfig,
+        alertsConfig: sanitizedAlerts,
         timezone: input.timezone,
         defaultAlertTime: input.defaultAlertTime,
       }),
@@ -257,7 +265,7 @@ export async function createItemOrSeries(input: CreateOnTrackInput): Promise<voi
       type_id: input.typeId,
       due_date: input.dueDate,
       due_time: dueTimeDb,
-      alerts_config: input.alertsConfig,
+      alerts_config: sanitizedAlerts,
       cadence: 'punctual',
       is_daily: false,
       status: 'pending',
@@ -274,7 +282,7 @@ export async function createItemOrSeries(input: CreateOnTrackInput): Promise<voi
     itemId: (insertedItem as OnTrackItem).id,
     dueDate: input.dueDate,
     dueTime: dueTimeDb,
-    alertsConfig: input.alertsConfig,
+    alertsConfig: sanitizedAlerts,
     timezone: input.timezone,
     defaultAlertTime: input.defaultAlertTime,
   });
@@ -288,6 +296,9 @@ export async function updateStandaloneItem(input: UpdateOnTrackItemInput): Promi
   const cleanTitle = input.title.trim();
   const cleanNotes = input.notes?.trim() ? input.notes.trim() : null;
   const dueTimeDb = input.dueDate ? toDbTime(input.dueTime) : null;
+  const sanitizedAlerts = input.dueDate
+    ? sanitizeAlertsForDueTime(input.alertsConfig, dueTimeDb)
+    : [];
 
   const { error } = await supabase
     .from('ontrack_items')
@@ -297,7 +308,7 @@ export async function updateStandaloneItem(input: UpdateOnTrackItemInput): Promi
       type_id: input.typeId,
       due_date: input.dueDate,
       due_time: dueTimeDb,
-      alerts_config: input.alertsConfig,
+      alerts_config: sanitizedAlerts,
     })
     .eq('id', input.item.id);
 
@@ -318,7 +329,7 @@ export async function updateStandaloneItem(input: UpdateOnTrackItemInput): Promi
       itemId: input.item.id,
       dueDate: input.dueDate,
       dueTime: dueTimeDb,
-      alertsConfig: input.alertsConfig,
+      alertsConfig: sanitizedAlerts,
       timezone: input.timezone,
       defaultAlertTime: input.defaultAlertTime,
     });
@@ -404,13 +415,15 @@ export async function setTaskStatus(params: {
 }
 
 export async function createType(input: UpsertTypeInput): Promise<void> {
+  const defaultTimeDb = toDbTime(input.defaultTime);
+  const sanitizedAlerts = sanitizeAlertsForDueTime(input.defaultAlerts, defaultTimeDb);
   const { error } = await supabase.from('ontrack_types').insert({
     user_id: input.userId,
     name: input.name.trim(),
     color: input.color,
     default_rrule: normalizeRRuleString(input.defaultRRule),
-    default_time: toDbTime(input.defaultTime),
-    default_alerts: input.defaultAlerts,
+    default_time: defaultTimeDb,
+    default_alerts: sanitizedAlerts,
   });
 
   if (error) {
@@ -451,6 +464,7 @@ export async function updateType(params: {
 
   const normalizedRRule = normalizeRRuleString(input.defaultRRule);
   const defaultTimeDb = toDbTime(input.defaultTime);
+  const sanitizedDefaultAlerts = sanitizeAlertsForDueTime(input.defaultAlerts, defaultTimeDb);
 
   const { error } = await supabase
     .from('ontrack_types')
@@ -459,7 +473,7 @@ export async function updateType(params: {
       color: input.color,
       default_rrule: normalizedRRule,
       default_time: defaultTimeDb,
-      default_alerts: input.defaultAlerts,
+      default_alerts: sanitizedDefaultAlerts,
     })
     .eq('id', input.id);
 
@@ -492,11 +506,14 @@ export async function updateType(params: {
   >[];
   for (const row of rows) {
     const nextDueTime = row.due_date ? defaultTimeDb : null;
+    const itemAlerts = row.due_date
+      ? sanitizeAlertsForDueTime(sanitizedDefaultAlerts, nextDueTime)
+      : [];
     await supabase
       .from('ontrack_items')
       .update({
         due_time: nextDueTime,
-        alerts_config: input.defaultAlerts,
+        alerts_config: itemAlerts,
       })
       .eq('id', row.id);
 
@@ -507,7 +524,7 @@ export async function updateType(params: {
       itemId: row.id,
       dueDate: row.due_date,
       dueTime: nextDueTime,
-      alertsConfig: input.defaultAlerts,
+      alertsConfig: itemAlerts,
       timezone,
       defaultAlertTime,
     });
@@ -567,6 +584,7 @@ export async function updateSeriesFutureOccurrences(params: {
   const cadence = classifyCadence(normalizedRRule);
   const daily = isDailyRule(normalizedRRule);
   const dueTimeDb = toDbTime(params.dueTime);
+  const sanitizedAlerts = sanitizeAlertsForDueTime(params.alertsConfig, dueTimeDb);
   const cleanTitle = params.title.trim();
   const cleanNotes = params.notes?.trim() ? params.notes.trim() : null;
 
@@ -579,7 +597,7 @@ export async function updateSeriesFutureOccurrences(params: {
       rrule: normalizedRRule,
       dtstart: nextDtstart,
       due_time: dueTimeDb,
-      alerts_config: params.alertsConfig,
+      alerts_config: sanitizedAlerts,
       cadence,
       is_daily: daily,
       materialized_until: horizonUntil,
@@ -635,7 +653,7 @@ export async function updateSeriesFutureOccurrences(params: {
     type_id: params.typeId,
     due_date: occDate,
     due_time: dueTimeDb,
-    alerts_config: params.alertsConfig,
+    alerts_config: sanitizedAlerts,
     cadence,
     is_daily: daily,
     status: 'pending',
@@ -654,7 +672,7 @@ export async function updateSeriesFutureOccurrences(params: {
       itemId: row.id,
       dueDate: row.due_date,
       dueTime: row.due_time,
-      alertsConfig: params.alertsConfig,
+      alertsConfig: sanitizedAlerts,
       timezone: params.timezone,
       defaultAlertTime: params.defaultAlertTime,
     }),
