@@ -1,0 +1,503 @@
+import {
+  ChevronLeft,
+  ChevronRight,
+  Lock,
+  MoreHorizontal,
+  SlidersHorizontal,
+} from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { tokens, useTheme } from '@/core/theme';
+import { DailyReflectionsCard } from '@/modules/onpace/components/DailyReflectionsCard';
+import { HabitMatrixGrid, HabitMatrixLabels } from '@/modules/onpace/components/HabitMatrix';
+import { ManageHabitsFieldsModal } from '@/modules/onpace/components/ManageHabitsFieldsModal';
+import { MantraCard } from '@/modules/onpace/components/MantraCard';
+import { MonthlyGoalsCard } from '@/modules/onpace/components/MonthlyGoalsCard';
+import { PulseChart, PulseChartYAxis } from '@/modules/onpace/components/PulseChart';
+import { TodayMobileView } from '@/modules/onpace/components/TodayMobileView';
+import { useOnPaceMonth } from '@/modules/onpace/hooks/useOnPaceMonth';
+import { formatMonthTitleEs, getDaysInMonth } from '@/modules/onpace/utils/monthUtils';
+import { buildMonthlyPulseSeries } from '@/modules/onpace/utils/pulseUtils';
+import { AppText, Button, StatusBadge, SurfaceCard } from '@/shared/ui';
+
+const DESKTOP_LABEL_WIDTH = 148;
+const MOBILE_LABEL_WIDTH = 112;
+const MOBILE_CELL_STEP = 32;
+
+/**
+ * Main OnPace screen:
+ * - >= 600 px: open two-page monthly journal (left 65%: Pulse + Matrix + Daily Reflections; right 35%: Mantra + Goals)
+ * - < 600 px: segmented [Hoy | Mes] flow with quick 48x48dp daily logging and synchronized horizontal monthly matrix.
+ */
+export function OnPaceScreen() {
+  const { width } = useWindowDimensions();
+  const { colors } = useTheme();
+  const data = useOnPaceMonth();
+
+  const isMobile = width < tokens.breakpoint.medium;
+  const [mobileTab, setMobileTab] = useState<'today' | 'month'>('today');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [desktopGridWidth, setDesktopGridWidth] = useState(0);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const snapshot = data.snapshot;
+  const habits = useMemo(() => snapshot?.habits ?? [], [snapshot]);
+  const logs = useMemo(() => snapshot?.logs ?? [], [snapshot]);
+
+  const pulseSeries = useMemo(
+    () =>
+      buildMonthlyPulseSeries({
+        monthStartIso: data.monthStart,
+        todayIso: data.todayIso,
+        logs,
+        visibleHabitsCount: habits.length,
+      }),
+    [data.monthStart, data.todayIso, logs, habits.length],
+  );
+
+  const daysInMonth = getDaysInMonth(data.monthStart);
+  const mobileGridWidth = daysInMonth * MOBILE_CELL_STEP;
+  const readOnlyMonth = !data.isCurrentMonth;
+
+  const handleToggleHabit = async (habitId: string, logDate: string) => {
+    setActionError(null);
+    try {
+      await data.toggleHabit(habitId, logDate);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'No pudimos actualizar el hábito.');
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Single unified module header */}
+      <View style={styles.header}>
+        <View style={styles.titleBlock}>
+          <View style={styles.titleRow}>
+            <AppText variant="title-1">OnPace</AppText>
+            {readOnlyMonth ? (
+              <StatusBadge
+                variant="neutral"
+                label="Solo lectura"
+                icon={<Lock size={12} color={colors['text-secondary']} />}
+              />
+            ) : null}
+          </View>
+          <AppText variant="body-sm" tone="secondary">
+            Hábitos con intención, pulso diario y registro mensual
+          </AppText>
+        </View>
+
+        {isMobile ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Opciones de OnPace"
+            accessibilityState={{ expanded: mobileMenuOpen }}
+            onPress={() => setMobileMenuOpen((prev) => !prev)}
+            style={[
+              styles.mobileMenuBtn,
+              {
+                backgroundColor: mobileMenuOpen ? colors['brand-subtle'] : colors.surface,
+                borderColor: mobileMenuOpen ? colors.brand : colors['border-subtle'],
+              },
+            ]}
+          >
+            <MoreHorizontal
+              size={tokens.icon.size.md}
+              color={mobileMenuOpen ? colors['brand-text'] : colors['text-primary']}
+            />
+          </Pressable>
+        ) : (
+          <Button
+            label="Hábitos y campos"
+            variant="secondary"
+            icon={<SlidersHorizontal size={tokens.icon.size.sm} color={colors['text-primary']} />}
+            onPress={() => setManageOpen(true)}
+          />
+        )}
+      </View>
+
+      {isMobile && mobileMenuOpen ? (
+        <SurfaceCard style={styles.mobileMenuCard}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setMobileMenuOpen(false);
+              setManageOpen(true);
+            }}
+            style={styles.mobileMenuItem}
+          >
+            <SlidersHorizontal size={tokens.icon.size.sm} color={colors['brand-text']} />
+            <AppText variant="label">Hábitos y campos</AppText>
+          </Pressable>
+        </SurfaceCard>
+      ) : null}
+
+      {/* Month navigator < Mes Año > + mobile [Hoy | Mes] toggle */}
+      <View style={styles.controlsBar}>
+        <View style={styles.monthNav}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mes anterior"
+            onPress={data.goPrevMonth}
+            style={[
+              styles.navIconBtn,
+              { backgroundColor: colors.surface, borderColor: colors['border-subtle'] },
+            ]}
+          >
+            <ChevronLeft size={tokens.icon.size.md} color={colors['text-primary']} />
+          </Pressable>
+
+          <AppText variant="title-3" style={styles.monthTitle}>
+            {formatMonthTitleEs(data.monthStart)}
+          </AppText>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mes siguiente"
+            disabled={!data.canGoNext}
+            onPress={data.goNextMonth}
+            style={[
+              styles.navIconBtn,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors['border-subtle'],
+                opacity: data.canGoNext ? 1 : 0.35,
+              },
+            ]}
+          >
+            <ChevronRight size={tokens.icon.size.md} color={colors['text-primary']} />
+          </Pressable>
+        </View>
+
+        {isMobile ? (
+          <View style={styles.segmentRow}>
+            <Button
+              label="Hoy"
+              variant={mobileTab === 'today' ? 'primary' : 'secondary'}
+              onPress={() => setMobileTab('today')}
+            />
+            <Button
+              label="Mes"
+              variant={mobileTab === 'month' ? 'primary' : 'secondary'}
+              onPress={() => setMobileTab('month')}
+            />
+          </View>
+        ) : null}
+      </View>
+
+      {/* Error banner */}
+      {data.error || actionError ? (
+        <SurfaceCard
+          style={[
+            styles.errorBanner,
+            { backgroundColor: colors['error-subtle'], borderColor: colors.error },
+          ]}
+        >
+          <AppText variant="body-sm" tone="error" style={styles.errorText}>
+            {data.error ?? actionError}
+          </AppText>
+          <Button
+            label="Reintentar"
+            variant="secondary"
+            onPress={() => {
+              setActionError(null);
+              void data.refresh();
+            }}
+          />
+        </SurfaceCard>
+      ) : null}
+
+      {/* Loading skeletons */}
+      {data.loading || !snapshot ? (
+        <View style={styles.skeletonWrap}>
+          {[0, 1, 2].map((idx) => (
+            <View
+              key={idx}
+              style={[
+                styles.skeletonCard,
+                {
+                  backgroundColor: colors['surface-sunken'],
+                  borderColor: colors['border-subtle'],
+                },
+              ]}
+            />
+          ))}
+        </View>
+      ) : isMobile ? (
+        mobileTab === 'today' ? (
+          <TodayMobileView
+            todayIso={data.todayIso}
+            selectedDayIso={data.selectedDayIso}
+            isCurrentMonth={data.isCurrentMonth}
+            habits={habits}
+            loggedKeySet={data.loggedKeySet}
+            reflectionFields={snapshot.reflectionFields}
+            reflectionEntries={snapshot.reflectionEntries}
+            onSelectDay={data.setSelectedDayIso}
+            onToggleHabit={(habitId, iso) => void handleToggleHabit(habitId, iso)}
+            onSaveReflection={data.saveReflection}
+          />
+        ) : (
+          <View style={styles.mobileMonthStack}>
+            <MantraCard
+              monthStart={data.monthStart}
+              mantra={snapshot.mantra}
+              readOnly={readOnlyMonth}
+              onSave={data.saveMantra}
+            />
+
+            {/* Synchronized PulseChart + HabitMatrix inside a single horizontal ScrollView */}
+            <SurfaceCard style={styles.sheetCard}>
+              <View style={styles.matrixFrame}>
+                <View style={styles.fixedLeftColumn}>
+                  <PulseChartYAxis maxCount={pulseSeries.maxCount} width={MOBILE_LABEL_WIDTH} />
+                  <HabitMatrixLabels habits={habits} width={MOBILE_LABEL_WIDTH} />
+                </View>
+
+                <ScrollView horizontal showsHorizontalScrollIndicator>
+                  <View>
+                    <PulseChart series={pulseSeries} gridWidth={mobileGridWidth} />
+                    <HabitMatrixGrid
+                      monthStart={data.monthStart}
+                      todayIso={data.todayIso}
+                      selectedDayIso={data.selectedDayIso}
+                      habits={habits}
+                      loggedKeySet={data.loggedKeySet}
+                      gridWidth={mobileGridWidth}
+                      onSelectDay={(iso) => {
+                        data.setSelectedDayIso(iso);
+                        setMobileTab('today');
+                      }}
+                      onToggleHabit={(habitId, iso) => void handleToggleHabit(habitId, iso)}
+                    />
+                  </View>
+                </ScrollView>
+              </View>
+            </SurfaceCard>
+
+            <MonthlyGoalsCard
+              goals={snapshot.goals}
+              goalItems={snapshot.goalItems}
+              readOnly={readOnlyMonth}
+              onCreateGoal={data.createGoal}
+              onDeleteGoal={data.deleteGoal}
+              onAddGoalItem={data.addGoalItem}
+              onSaveGoalItem={data.saveGoalItem}
+              onDeleteGoalItem={data.deleteGoalItem}
+            />
+          </View>
+        )
+      ) : (
+        /* Tablet & Desktop (>= 600 px): Open two-page journal */
+        <View style={styles.desktopSplit}>
+          <View style={styles.leftColumn}>
+            <SurfaceCard style={styles.sheetCard}>
+              <View style={styles.matrixFrame}>
+                <View style={styles.fixedLeftColumn}>
+                  <PulseChartYAxis maxCount={pulseSeries.maxCount} width={DESKTOP_LABEL_WIDTH} />
+                  <HabitMatrixLabels habits={habits} width={DESKTOP_LABEL_WIDTH} />
+                </View>
+
+                <View
+                  style={styles.desktopGridFlex}
+                  onLayout={(e) => {
+                    const measured = Math.floor(e.nativeEvent.layout.width);
+                    if (measured > 0 && measured !== desktopGridWidth) {
+                      setDesktopGridWidth(measured);
+                    }
+                  }}
+                >
+                  {desktopGridWidth > 0 ? (
+                    <>
+                      <PulseChart series={pulseSeries} gridWidth={desktopGridWidth} />
+                      <HabitMatrixGrid
+                        monthStart={data.monthStart}
+                        todayIso={data.todayIso}
+                        selectedDayIso={data.selectedDayIso}
+                        habits={habits}
+                        loggedKeySet={data.loggedKeySet}
+                        gridWidth={desktopGridWidth}
+                        onSelectDay={data.setSelectedDayIso}
+                        onToggleHabit={(habitId, iso) => void handleToggleHabit(habitId, iso)}
+                      />
+                    </>
+                  ) : null}
+                </View>
+              </View>
+            </SurfaceCard>
+
+            <DailyReflectionsCard
+              selectedDayIso={data.selectedDayIso}
+              todayIso={data.todayIso}
+              fields={snapshot.reflectionFields}
+              entries={snapshot.reflectionEntries}
+              onSave={data.saveReflection}
+            />
+          </View>
+
+          <View style={styles.rightColumn}>
+            <MantraCard
+              monthStart={data.monthStart}
+              mantra={snapshot.mantra}
+              readOnly={readOnlyMonth}
+              onSave={data.saveMantra}
+            />
+
+            <MonthlyGoalsCard
+              goals={snapshot.goals}
+              goalItems={snapshot.goalItems}
+              readOnly={readOnlyMonth}
+              onCreateGoal={data.createGoal}
+              onDeleteGoal={data.deleteGoal}
+              onAddGoalItem={data.addGoalItem}
+              onSaveGoalItem={data.saveGoalItem}
+              onDeleteGoalItem={data.deleteGoalItem}
+            />
+          </View>
+        </View>
+      )}
+
+      {snapshot ? (
+        <ManageHabitsFieldsModal
+          visible={manageOpen}
+          allHabits={snapshot.allHabits}
+          allFields={snapshot.allReflectionFields}
+          onClose={() => setManageOpen(false)}
+          onCreateHabit={data.createHabit}
+          onRenameHabit={data.renameHabit}
+          onArchiveHabit={data.archiveHabit}
+          onRestoreHabit={data.restoreHabit}
+          onReorderHabits={data.reorderHabits}
+          onCreateField={data.createField}
+          onRenameField={data.renameField}
+          onArchiveField={data.archiveField}
+          onRestoreField={data.restoreField}
+          onReorderFields={data.reorderFields}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: tokens.space['5'],
+    paddingBottom: tokens.space['8'],
+  },
+  header: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.space['3'],
+  },
+  titleBlock: {
+    gap: tokens.space['0.5'],
+    flex: 1,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['2'],
+    flexWrap: 'wrap',
+  },
+  mobileMenuBtn: {
+    width: tokens.layout.minTouchTarget,
+    height: tokens.layout.minTouchTarget,
+    borderRadius: tokens.radius.md,
+    borderWidth: tokens.border.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mobileMenuCard: {
+    padding: tokens.space['2'],
+  },
+  mobileMenuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['3'],
+    minHeight: tokens.layout.minTouchTarget,
+    paddingHorizontal: tokens.space['3'],
+  },
+  controlsBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.space['3'],
+  },
+  monthNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['2'],
+  },
+  navIconBtn: {
+    width: tokens.layout.minTouchTarget,
+    height: tokens.layout.minTouchTarget,
+    borderRadius: tokens.radius.md,
+    borderWidth: tokens.border.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthTitle: {
+    minWidth: 140,
+    textAlign: 'center',
+  },
+  segmentRow: {
+    flexDirection: 'row',
+    gap: tokens.space['2'],
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: tokens.space['3'],
+  },
+  errorText: {
+    flex: 1,
+    minWidth: 180,
+  },
+  skeletonWrap: {
+    gap: tokens.space['4'],
+  },
+  skeletonCard: {
+    height: 120,
+    borderRadius: tokens.radius.lg,
+    borderWidth: tokens.border.hairline,
+    opacity: 0.6,
+  },
+  desktopSplit: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: tokens.space['5'],
+  },
+  leftColumn: {
+    flex: 65,
+    gap: tokens.space['4'],
+  },
+  rightColumn: {
+    flex: 35,
+    gap: tokens.space['4'],
+  },
+  mobileMonthStack: {
+    gap: tokens.space['4'],
+  },
+  sheetCard: {
+    padding: tokens.space['4'],
+  },
+  matrixFrame: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  fixedLeftColumn: {
+    flexShrink: 0,
+  },
+  desktopGridFlex: {
+    flex: 1,
+    minWidth: 0,
+  },
+});

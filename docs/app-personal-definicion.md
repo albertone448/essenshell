@@ -238,10 +238,11 @@
 
 ## 1. Identidad e integración con el Shell
 
-- **Nombre e ID del módulo:** `OnPace` (ID técnico: `onpace`). PROPUESTO
-- **Descripción corta en gestión de módulos:** *"Hábitos con intención, pulso diario y registro mensual"*. PROPUESTO
+- **Nombre e ID del módulo:** `OnPace` (ID técnico: `onpace`). CONFIRMADO
+- **Descripción corta en gestión de módulos:** *"Hábitos con intención, pulso diario y registro mensual"*. CONFIRMADO
 - **Propósito:** trasladar el sistema personal de hoja mensual de conciencia (matriz de hábitos diarios, curva de pulso, reflexión diaria personalizable, mantra y metas mensuales) sin la fricción de reescribir cada mes ni la culpa de las rachas obligatorias. CONFIRMADO
-- **Ícono del módulo:** pendiente de diseño (1 SVG monocromo `24×24`, `currentColor`, sin fondo, coherente con A+E y `ontrack-icon.svg`). PENDIENTE
+- **Ícono del módulo (`onpace-icon.svg`):** vector v2 aprobado, importado en `assets/brand/modules/onpace-icon.svg` y renderizado mediante `src/modules/onpace/OnPaceIcon.tsx` con `react-native-svg` y `currentColor` (`20 px` en navegación, `24 px` en tarjeta de Inicio). CONFIRMADO
+- **Resumen en tarjeta de Inicio (expuesto por interfaz pública):** implementado vía RPC de solo lectura `public.onpace_get_home_summary()` y consumido por `HomeScreen` mediante `ModuleDefinition.getHomeSummary`. Muestra el conteo directo del día actual (`Hoy: X/Y hábitos` en tono neutro; si el usuario aún no tiene hábitos activos creados, muestra `Sin hábitos activos`). CONFIRMADO
 
 ## 2. Reglas de negocio y modelo conceptual
 
@@ -249,28 +250,56 @@
 - **Continuidad entre meses:**
   - **Continuos (heredados automáticamente):** los hábitos diarios activos y los campos de reflexión diaria personalizados (ej. *Hechos relevantes*, *Lo mejor del día*) continúan activos al cambiar de mes sin reescribirse; archivar o desactivar uno conserva intacto el historial de meses anteriores. CONFIRMADO
   - **Propios de cada mes (arrancan limpios el día 1):** la frase/mantra del mes y los bloques de metas mensuales. CONFIRMADO
-- **Matriz diaria y gráfico de pulso:** registro diario de hábitos activos (`1` al último día del mes) acompañado de un gráfico de línea/puntos con el total de hábitos realizados cada día (`0` al máximo activo). CONFIRMADO
+- **Matriz diaria y gráfico de pulso:** registro diario de hábitos activos (`1` al último día del mes) representado como **celdas cuadradas rellenas** (evocando hoja cuadriculada, sin *checkmarks* tradicionales), acompañado de un gráfico de línea/puntos en **conteo absoluto** (`0` al máximo activo) que se actualiza en vivo al marcar o desmarcar. CONFIRMADO
 - **Campos de reflexión diaria personalizables:** cada usuario define qué preguntas o categorías diarias quiere llenar (texto libre por día y categoría). CONFIRMADO
 - **Metas mensuales configurables:** bloques creados por mes con dos modalidades:
   - **Con objetivo numérico** (ej. *Álbumes*, meta `3`): precarga $N$ espacios; escribir la descripción es requisito para marcar el *check* (se marca automáticamente al guardar texto y se desmarca si se vacía), permitiendo añadir registros extra por encima de la meta (`+ Agregar`). CONFIRMADO
   - **Sin objetivo numérico** (ej. *Lecturas*, meta abierta): entradas de solo texto sin *checkbox* ni denominador, con opción `+ Agregar`. CONFIRMADO
+- **Edición retroactiva, días futuros y cierre mensual:** durante todo el mes en curso se pueden marcar hábitos, editar reflexiones o actualizar metas del día actual y de días anteriores del mismo mes; los **días futuros** (`fecha > hoy`) permanecen estrictamente bloqueados hasta que lleguen. Una vez cerrado el mes y enviado el resumen el día 1, los meses pasados quedan congelados en modo consulta (solo lectura). *(Nota: los registros iniciales en papel de noviembre de 2026 se cargarán por única vez vía script SQL tras desplegar el módulo).* CONFIRMADO
+- **Ciclo de vida de hábitos y base para estadísticas futuras:** cada hábito registra su vigencia temporal (`started_on` y `archived_at`) y cada marca diaria se almacena de forma atómica `(habit_id, log_date)`. Si se crea un hábito a mitad de mes y se marca un día previo dentro del mes en curso, `started_on` se ajusta automáticamente a esa fecha más temprana (`LEAST(started_on, log_date)`). Archivar un hábito lo retira de la matriz activa sin borrar los puntos ya sumados en días anteriores ni alterar meses cerrados. CONFIRMADO
+- **Datos iniciales editables (`onpace_seed_defaults()`):** al activar `OnPace` por primera vez (sin hábitos ni campos previos), se siembra de forma idempotente un conjunto base editable y archivable (3 hábitos iniciales + 1 campo de reflexión diaria *Hechos relevantes*) para que el tablero sea útil desde el primer segundo. CONFIRMADO
 - **Notificaciones por Telegram (sin ruido):**
-  - **Recordatorio por día vacío:** un día cuenta como registrado si tiene **al menos 1 hábito marcado** o **al menos 1 campo de reflexión diaria escrito**. Si cierra vacío, a la mañana siguiente (`7:00 a. m.` en la zona horaria del usuario) envía un único recordatorio suave. CONFIRMADO
+  - **Recordatorio por día vacío:** un día cuenta como registrado si tiene **al menos 1 hábito marcado** o **al menos 1 campo de reflexión diaria escrito**. Si cierra vacío, a la mañana siguiente (`7:00 a. m.` en la zona horaria del usuario, respetando gracia de primer día) envía un único recordatorio suave. CONFIRMADO
   - **Resumen mensual:** se envía la mañana del **día 1** del mes siguiente (`7:00 a. m.`) con el conteo por hábito activo y el balance de metas del mes cerrado. CONFIRMADO
 
-## 3. Pendientes y descartados de `OnPace`
+## 3. Pantallas, flujos e interacciones (Mobile + Web)
 
+- **Encabezado único del módulo:** navegador de mes `< Mes Año >` (topado hasta el mes en curso; meses anteriores muestran indicador de *Solo lectura*) y acceso de gestión **Hábitos y campos** (botón secundario en tablet/escritorio `≥ 600 px`; agrupado en menú compacto `⋯` en móvil `< 600 px`). CONFIRMADO
+- **Vista en Tablet y Escritorio (`≥ 600 px` — Doble página abierta en una sola pantalla):**
+  - **Columna principal izquierda (~65 %):** arriba el **Gráfico de pulso** (`1` al último día del mes, conteo absoluto `0..N` dibujado con `react-native-svg` y actualizado en vivo al tocar celdas) alineado verticalmente con las columnas de la **Matriz cuadriculada** de hábitos (celdas cuadradas rellenas en acento bosque/salvia; días futuros atenuados y bloqueados). Debajo, el bloque de **Reflexiones diarias** para el día seleccionado (`Hoy` por defecto o cualquier día pasado tocado en la cabecera de la matriz).
+  - **Columna lateral derecha (~35 %):** tarjeta del **Mantra del mes** arriba y bloques de **Metas mensuales** debajo (numéricas con *check* automático al escribir + abiertas, con `+ Agregar` y `+ Nueva meta`). CONFIRMADO
+- **Vista en Móvil (`< 600 px` — Control segmentado superior `[ Hoy | Mes ]`):**
+  - **`Hoy` (vista por defecto — registro rápido):** tira superior compacta de 7 días para navegar entre `Hoy` y días recientes del mes, lista vertical de hábitos con cuadro táctil grande (`48×48 dp`) que se rellena al tocarlo, y debajo los campos de **Reflexión diaria** de ese día.
+  - **`Mes` (panorama y metas):** **Mantra del mes** + **Gráfico de pulso** completo + **Matriz cuadriculada** (columna de hábitos fija a la izquierda y *scroll* horizontal suave sobre los días `1..31`) + bloques de **Metas mensuales**. CONFIRMADO
+- **Autoguardado sin fricción:** el **Mantra**, las **Reflexiones diarias** y las entradas de **Metas mensuales** se guardan automáticamente con *debounce* (`600 ms`) / al perder foco mostrando un indicador discreto de *Guardado*. CONFIRMADO
+- **Pantalla de gestión `Hábitos y campos`:** hoja inferior en móvil / modal en escritorio con dos listas ordenables (**Hábitos diarios** y **Campos de reflexión diaria**) para crear, renombrar, reordenar y archivar lógicamente (`archived_at`) sin alterar meses cerrados. CONFIRMADO
+- **Estados de interfaz:** esqueletos de carga suaves al entrar al módulo, banner de error con botón *Reintentar*, y estado vacío tranquilo en metas mensuales (*"Aún no has definido metas para este mes"* + `+ Nueva meta`). CONFIRMADO
+
+## 4. Arquitectura técnica implementada, pendientes y descartados de `OnPace`
+
+- **Implementación técnica completada (MVP en producción):**
+  1. **Base de datos y RLS (`supabase/migrations/20261202020000_add_onpace_schema.sql`):** 8 tablas (`onpace_habits`, `onpace_habit_logs`, `onpace_reflection_fields`, `onpace_reflection_entries`, `onpace_months`, `onpace_monthly_goals`, `onpace_monthly_goal_items`, `onpace_notification_log`), FKs compuestas `(id, user_id)` y `(goal_id, user_id, month_start)`, trigger `SECURITY DEFINER` (`onpace_sync_habit_started_on`), helper `public.onpace_user_today(uuid)` en políticas RLS de escritura y cero advertencias en `supabase db advisors`.
+  2. **RPCs públicas e integración con el Shell:** `public.onpace_seed_defaults()`, `public.onpace_get_home_summary()`, registro en `src/modules/registry.ts` con `OnPaceIcon.tsx` (`assets/brand/modules/onpace-icon.svg`).
+  3. **Motor puro y UI (`src/modules/onpace/`):** lógica pura cubierta por Jest (`monthUtils`, `pulseUtils`, `goalUtils`, `summaryUtils`), alineación píxel a píxel entre `PulseChart` (`react-native-svg`) y `HabitMatrix` (`onLayout` en `≥ 600 px`; `ScrollView` horizontal único en `< 600 px`) y autoguardado con `useDebouncedSave` (`600 ms` + `flushNow()`).
+  4. **Notificaciones en `cron-heartbeat`:** evaluación filtrada por `user_modules`, recordatorio `empty_day` con gracia de primer día e idempotencia en `onpace_notification_log` y resumen mensual `monthly_summary` el día 1.
 - **Pendientes:**
-  - Confirmar nombre definitivo (`OnPace`) y generar su ícono SVG.
-  - Definir reglas de edición retroactiva (días pasados y meses anteriores), resumen en tarjeta de `Inicio`, investigación de referentes y diseño UX/UI + técnico.
+  - Cargar hábitos reales (`Ejercicio`, `Guitarra`, `Alimentación`, `Lectura`, `Postulaciones`, `Formación`) y registros iniciales de noviembre de 2026 vía script SQL único.
 - **Descartado en `OnPace`:**
   - Rachas punitivas (*streaks*) o conteos de "días fallados".
   - Recordatorios insistentes durante el día.
   - Clonación manual de hábitos cada inicio de mes.
+  - Edición de meses cerrados o marcado de días futuros desde la interfaz.
+  - Columna booleana redundante en `onpace_monthly_goal_items`.
 
-## 4. Bitácora · Módulo `OnPace`
+## 5. Bitácora · Módulo `OnPace`
 
 - 2026-12-01 · Notebook · Cierre de Etapa 1 (Descubrimiento) de `OnPace` (nombre PROPUESTO): continuidad de hábitos y campos de reflexión entre meses, mantra y metas mensuales configurables (numéricas con check ligado al texto o abiertas), recordatorio matutino solo ante días vacíos y resumen mensual el día 1 · Trasladar el sistema de hoja mensual en papel eliminando la fricción de reescribir cada mes y manteniendo un enfoque de conciencia sin culpa · CONFIRMADO (reglas) / PROPUESTO (nombre)
+- 2026-12-01 · Notebook · Regla de edición retroactiva y resumen en tarjeta de Inicio de `OnPace`: edición libre dentro del mes en curso y meses pasados congelados en solo lectura tras el cierre y resumen del día 1; tarjeta de Inicio mostrando `Hoy: X/Y hábitos` en tono neutro (`Sin hábitos activos` si aún no hay hábitos creados) · Permitir ponerse al día durante el mes sin presión horaria, mantener íntegro el historial de meses cerrados y ofrecer un resumen minimalista en 1 línea · CONFIRMADO
+- 2026-12-01 · Notebook · Cierre de Etapa 3 (Investigación) de `OnPace`: adopción de celdas cuadradas rellenas (sin *checks*), curva de pulso en conteo absoluto y dualidad responsive (doble página mensual completa con gráfico en vivo en escritorio/tablet vs. ingreso ágil día a día + vista de consulta mensual en móvil) · Trasladar la experiencia de cuaderno cuadriculado abierto sin sacrificar usabilidad en pantallas de 360 px · CONFIRMADO
+- 2026-12-01 · Notebook · Cierre de Etapa 4 (Definición funcional) de `OnPace`: bloqueo de días futuros (`fecha > hoy`), registro atómico con vigencia (`started_on` autoajustable hacia atrás dentro del mes en curso y `archived_at`), *seed* idempotente editable en primer uso y definición de los 6 hábitos personales (`Ejercicio`, `Guitarra`, `Alimentación`, `Lectura`, `Postulaciones`, `Formación`) para carga inicial vía SQL · Evitar registros anticipados, garantizar un denominador histórico exacto para futuras estadísticas y preservar el historial previo de noviembre de 2026 · CONFIRMADO
+- 2026-12-01 · Notebook · Cierre de Etapa 5 (UX/UI) de `OnPace`: diseño responsive de doble página abierta en escritorio/tablet (`≥ 600 px`) y flujo `[ Hoy | Mes ]` en móvil (`< 600 px`), autoguardado sin fricción, gestión de hábitos/campos y estados de interfaz · Reproducir la experiencia de cuaderno cuadriculado abierto con actualización en vivo del pulso sin sacrificar usabilidad táctil en 360 px · CONFIRMADO
+- 2026-12-01 · Notebook · Confirmación definitiva de nombre `OnPace`, ícono SVG v2 (`onpace-icon.svg`), cierre de Etapa 6 (Diseño técnico) y aprobación de plan MVP (Etapa 7) · Garantizar integridad histórica de meses cerrados, aislamiento multiusuario con cero advertencias de esquema y coherencia visual con la familia Essenshell · CONFIRMADO
+- 2026-12-01 · Antigravity · Implementación completa del MVP de `OnPace` (Subfases 1 a 5): migración `20261202020000_add_onpace_schema.sql` aplicada en Supabase con cero advertencias de esquema/RLS, ícono oficial importado en `assets/brand/modules/onpace-icon.svg`, motor puro + pruebas Jest (9 suites / 53 pruebas), registro en `src/modules/registry.ts` con resumen de Inicio (`Hoy: X/Y hábitos`), UI responsive completa (`PulseChart`, `HabitMatrix`, `TodayMobileView`, `DailyReflectionsCard`, `MantraCard`, `MonthlyGoalsCard` y `ManageHabitsFieldsModal`) e integración en `cron-heartbeat` (`empty_day` con gracia de primer día y `monthly_summary` día 1) desplegada en Supabase, Vercel y EAS Update OTA · MVP de OnPace completado de punta a punta · CONFIRMADO
 
 ---
 

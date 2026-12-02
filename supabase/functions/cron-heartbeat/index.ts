@@ -67,6 +67,40 @@ function getTodayInTimezone(timezone: string, now = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+function getLocalHHMM(timezone: string, now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone || 'America/Costa_Rica',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+
+  const hour = parts.find((p) => p.type === 'hour')?.value ?? '00';
+  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  return `${hour}:${minute}`;
+}
+
+function getPreviousMonthRange(todayIso: string): {
+  monthStart: string;
+  monthEnd: string;
+  monthTitle: string;
+  daysInMonth: number;
+} {
+  const [y, m] = todayIso.split('-').map(Number);
+  const prevStart = new Date(Date.UTC(y, m - 2, 1));
+  const prevEnd = new Date(Date.UTC(y, m - 1, 0));
+  const py = prevStart.getUTCFullYear();
+  const pm = prevStart.getUTCMonth();
+  const daysInMonth = prevEnd.getUTCDate();
+  const monthName = MONTHS_ES[pm] ?? '';
+  return {
+    monthStart: `${py}-${pad2(pm + 1)}-01`,
+    monthEnd: `${py}-${pad2(pm + 1)}-${pad2(daysInMonth)}`,
+    monthTitle: `${monthName.charAt(0).toUpperCase()}${monthName.slice(1)} ${py}`,
+    daysInMonth,
+  };
+}
+
 function formatTime12hEs(time: string | null): string | null {
   if (!time) return null;
   const match = /^(\d{1,2}):(\d{2})/.exec(time);
@@ -412,6 +446,263 @@ Deno.serve(async (req) => {
       }
     }
 
+    // 4. OnPace gentle notifications (empty_day reminder & day-1 monthly_summary)
+    let onpaceEmptyDaySent = 0;
+    let onpaceMonthlySent = 0;
+
+    const { data: onpaceUsers } = await admin
+      .from('user_modules')
+      .select('user_id')
+      .eq('module_id', 'onpace')
+      .eq('enabled', true)
+      .eq('notifications_muted', false);
+
+    for (const row of onpaceUsers ?? []) {
+      const userId = row.user_id as string;
+      const pref = profileMap.get(userId) ?? {
+        timezone: 'America/Costa_Rica',
+        defaultAlertTime: '07:00',
+      };
+      const todayIso = getTodayInTimezone(pref.timezone);
+      const localHHMM = getLocalHHMM(pref.timezone);
+
+      if (localHHMM < pref.defaultAlertTime) {
+        continue;
+      }
+
+      // 4A. Empty-day reminder for yesterday
+      const yesterdayIso = addDays(todayIso, -1);
+      const { data: existingEmptyLog } = await admin
+        .from('onpace_notification_log')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('kind', 'empty_day')
+        .eq('ref_date', yesterdayIso)
+        .maybeSingle();
+
+      if (!existingEmptyLog) {
+        const todayStartUtcIso = zonedDateTimeToUtc(todayIso, '00:00', pref.timezone).toISOString();
+
+        // First-day grace: require at least one habit started <= yesterday or field created before today
+        const [habitGraceRes, fieldGraceRes] = await Promise.all([
+          admin
+            .from('onpace_habits')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', userId)
+            .lte('started_on', yesterdayIso),
+          admin
+            .from('onpace_reflection_fields')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', userId)
+            .lt('created_at', todayStartUtcIso),
+        ]);
+
+        const eligibleForEmptyDay =
+          (habitGraceRes.count ?? 0) > 0 || (fieldGraceRes.count ?? 0) > 0;
+
+        if (eligibleForEmptyDay) {
+          const [yLogsRes, yEntriesRes] = await Promise.all([
+            admin
+              .from('onpace_habit_logs')
+              .select('habit_id', { count: 'exact', head: true })
+              .eq('user_id', userId)
+              .eq('log_date', yesterdayIso),
+            admin
+              .from('onpace_reflection_entries')
+              .select('content')
+              .eq('user_id', userId)
+              .eq('entry_date', yesterdayIso),
+          ]);
+
+          const hasNonEmptyReflection = (yEntriesRes.data ?? []).some(
+            (e) => typeof e.content === 'string' && e.content.trim().length > 0,
+          );
+          const yesterdayHadActivity = (yLogsRes.count ?? 0) > 0 || hasNonEmptyReflection;
+
+          if (yesterdayHadActivity) {
+            await admin.from('onpace_notification_log').upsert(
+              {
+                user_id: userId,
+                kind: 'empty_day',
+                ref_date: yesterdayIso,
+                status: 'skipped',
+              },
+              { onConflict: 'user_id,kind,ref_date', ignoreDuplicates: true },
+            );
+          } else {
+            const { data: claimed } = await admin
+              .from('onpace_notification_log')
+              .upsert(
+                {
+                  user_id: userId,
+                  kind: 'empty_day',
+                  ref_date: yesterdayIso,
+                  status: 'sent',
+                },
+                { onConflict: 'user_id,kind,ref_date', ignoreDuplicates: true },
+              )
+              .select('id')
+              .maybeSingle();
+
+            if (claimed) {
+              const delivery = await sendModuleTelegramNotification({
+                admin,
+                userId,
+                moduleId: 'onpace',
+                moduleTag: 'OnPace',
+                title: 'Ayer quedó en blanco',
+                body: 'Cuando tengas un minuto, puedes registrar cómo te fue — sin presión.',
+              });
+
+              if (delivery.sent) {
+                onpaceEmptyDaySent += 1;
+              } else {
+                await admin
+                  .from('onpace_notification_log')
+                  .update({
+                    status:
+                      delivery.reason && SKIP_REASONS.has(delivery.reason) ? 'skipped' : 'failed',
+                    error_message: delivery.reason ?? 'Unknown Telegram error',
+                  })
+                  .eq('id', claimed.id);
+              }
+            }
+          }
+        }
+      }
+
+      // 4B. Day-1 monthly summary for the closed previous month
+      if (todayIso.endsWith('-01')) {
+        const prev = getPreviousMonthRange(todayIso);
+        const { data: existingMonthlyLog } = await admin
+          .from('onpace_notification_log')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('kind', 'monthly_summary')
+          .eq('ref_date', prev.monthStart)
+          .maybeSingle();
+
+        if (!existingMonthlyLog) {
+          const { data: claimed } = await admin
+            .from('onpace_notification_log')
+            .upsert(
+              {
+                user_id: userId,
+                kind: 'monthly_summary',
+                ref_date: prev.monthStart,
+                status: 'sent',
+              },
+              { onConflict: 'user_id,kind,ref_date', ignoreDuplicates: true },
+            )
+            .select('id')
+            .maybeSingle();
+
+          if (claimed) {
+            const [habitsRes, logsRes, goalsRes, goalItemsRes] = await Promise.all([
+              admin
+                .from('onpace_habits')
+                .select('id, name, started_on, archived_at, position')
+                .eq('user_id', userId)
+                .lte('started_on', prev.monthEnd)
+                .order('position', { ascending: true }),
+              admin
+                .from('onpace_habit_logs')
+                .select('habit_id, log_date')
+                .eq('user_id', userId)
+                .gte('log_date', prev.monthStart)
+                .lte('log_date', prev.monthEnd),
+              admin
+                .from('onpace_monthly_goals')
+                .select('id, title, target_count, position')
+                .eq('user_id', userId)
+                .eq('month_start', prev.monthStart)
+                .order('position', { ascending: true }),
+              admin
+                .from('onpace_monthly_goal_items')
+                .select('goal_id, content')
+                .eq('user_id', userId)
+                .eq('month_start', prev.monthStart),
+            ]);
+
+            const eligibleHabits = (habitsRes.data ?? []).filter(
+              (h) => !h.archived_at || String(h.archived_at).slice(0, 10) >= prev.monthStart,
+            );
+            const logsByHabit = new Map<string, number>();
+            for (const l of logsRes.data ?? []) {
+              logsByHabit.set(l.habit_id, (logsByHabit.get(l.habit_id) ?? 0) + 1);
+            }
+
+            const lines: string[] = [];
+            if (eligibleHabits.length > 0) {
+              lines.push('<b>Hábitos</b>');
+              for (const h of eligibleHabits) {
+                const startDay =
+                  h.started_on > prev.monthStart ? Number(String(h.started_on).slice(8, 10)) : 1;
+                const endDay =
+                  h.archived_at && String(h.archived_at).slice(0, 10) <= prev.monthEnd
+                    ? Number(String(h.archived_at).slice(8, 10))
+                    : prev.daysInMonth;
+                const denom = Math.max(1, endDay - startDay + 1);
+                const count = logsByHabit.get(h.id) ?? 0;
+                lines.push(`• ${escapeTelegramHtml(h.name)}: ${count}/${denom} días`);
+              }
+            }
+
+            const goals = goalsRes.data ?? [];
+            if (goals.length > 0) {
+              if (lines.length > 0) lines.push('');
+              lines.push('<b>Metas</b>');
+              for (const g of goals) {
+                const completed = (goalItemsRes.data ?? []).filter(
+                  (i) =>
+                    i.goal_id === g.id &&
+                    typeof i.content === 'string' &&
+                    i.content.trim().length > 0,
+                ).length;
+                if (g.target_count !== null) {
+                  const extra = Math.max(0, completed - g.target_count);
+                  const suffix = extra > 0 ? ` (+${extra})` : '';
+                  lines.push(
+                    `• ${escapeTelegramHtml(g.title)}: ${completed}/${g.target_count}${suffix}`,
+                  );
+                } else {
+                  const label = completed === 1 ? '1 entrada' : `${completed} entradas`;
+                  lines.push(`• ${escapeTelegramHtml(g.title)}: ${label}`);
+                }
+              }
+            }
+
+            const body =
+              lines.length > 0
+                ? lines.join('\n')
+                : 'Mes cerrado. Puedes consultar tu historial en la app.';
+
+            const delivery = await sendModuleTelegramNotification({
+              admin,
+              userId,
+              moduleId: 'onpace',
+              moduleTag: 'OnPace',
+              title: `Resumen de ${prev.monthTitle}`,
+              body,
+            });
+
+            if (delivery.sent) {
+              onpaceMonthlySent += 1;
+            } else {
+              await admin
+                .from('onpace_notification_log')
+                .update({
+                  status:
+                    delivery.reason && SKIP_REASONS.has(delivery.reason) ? 'skipped' : 'failed',
+                  error_message: delivery.reason ?? 'Unknown Telegram error',
+                })
+                .eq('id', claimed.id);
+            }
+          }
+        }
+      }
+    }
+
     return jsonResponse({
       ok: true,
       timestamp: nowIso,
@@ -421,6 +712,8 @@ Deno.serve(async (req) => {
       alertsFailed,
       dailyExpired,
       occurrencesAdded,
+      onpaceEmptyDaySent,
+      onpaceMonthlySent,
     });
   } catch {
     return jsonResponse({ ok: false, error: 'Unexpected cron error.' }, 500);

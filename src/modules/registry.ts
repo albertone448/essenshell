@@ -1,8 +1,9 @@
+import { onpaceModule } from '@/modules/onpace';
 import { ontrackModule } from '@/modules/ontrack';
 import { type ModuleDefinition } from '@/modules/types';
 
 /** Central typed registry of all modules compiled into Essenshell. */
-export const MODULE_REGISTRY: readonly ModuleDefinition[] = [ontrackModule];
+export const MODULE_REGISTRY: readonly ModuleDefinition[] = [ontrackModule, onpaceModule];
 
 /** Returns all registered modules in default registry order. */
 export function getAllModules(): readonly ModuleDefinition[] {
