@@ -6,7 +6,14 @@ import {
   SlidersHorizontal,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
 import { DailyReflectionsCard } from '@/modules/onpace/components/DailyReflectionsCard';
@@ -267,7 +274,7 @@ export function OnPaceScreen() {
                   <HabitMatrixLabels habits={habits} width={MOBILE_LABEL_WIDTH} />
                 </View>
 
-                <ScrollView horizontal showsHorizontalScrollIndicator>
+                <ScrollView horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'}>
                   <View>
                     <PulseChart series={pulseSeries} gridWidth={mobileGridWidth} />
                     <HabitMatrixGrid
@@ -322,7 +329,7 @@ export function OnPaceScreen() {
                 >
                   {desktopGridWidth > 0 ? (
                     desktopNeedsScroll ? (
-                      <ScrollView horizontal showsHorizontalScrollIndicator>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'}>
                         <View>
                           <PulseChart series={pulseSeries} gridWidth={effectiveDesktopGridWidth} />
                           <HabitMatrixGrid
