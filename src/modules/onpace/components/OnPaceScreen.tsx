@@ -5,7 +5,7 @@ import {
   MoreHorizontal,
   SlidersHorizontal,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -29,9 +29,10 @@ import { buildMonthlyPulseSeries } from '@/modules/onpace/utils/pulseUtils';
 import { AppText, Button, StatusBadge, SurfaceCard } from '@/shared/ui';
 
 const DESKTOP_LABEL_WIDTH = 128;
-const DESKTOP_MIN_CELL_STEP = 26;
+const DESKTOP_MIN_CELL_STEP = 22;
 const MOBILE_LABEL_WIDTH = 112;
 const MOBILE_CELL_STEP = 32;
+const HOVER_SCROLL_ID = 'onpace-hover-scroll';
 
 /**
  * Main OnPace screen:
@@ -49,6 +50,43 @@ export function OnPaceScreen() {
   const [manageOpen, setManageOpen] = useState(false);
   const [desktopGridWidth, setDesktopGridWidth] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // On web, keep horizontal scrollbars hidden at rest and reveal a thin themed bar on hover.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      return;
+    }
+    const styleId = 'essenshell-onpace-hover-scrollbar';
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+    const thumb = colors['border-strong'];
+    styleEl.textContent = `
+      #${HOVER_SCROLL_ID} {
+        scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+      }
+      #${HOVER_SCROLL_ID}:hover {
+        scrollbar-color: ${thumb} transparent;
+      }
+      #${HOVER_SCROLL_ID}::-webkit-scrollbar {
+        height: 6px;
+      }
+      #${HOVER_SCROLL_ID}::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      #${HOVER_SCROLL_ID}::-webkit-scrollbar-thumb {
+        background-color: transparent;
+        border-radius: 999px;
+      }
+      #${HOVER_SCROLL_ID}:hover::-webkit-scrollbar-thumb {
+        background-color: ${thumb};
+      }
+    `;
+  }, [colors]);
 
   const snapshot = data.snapshot;
   const habits = useMemo(() => snapshot?.habits ?? [], [snapshot]);
@@ -274,7 +312,11 @@ export function OnPaceScreen() {
                   <HabitMatrixLabels habits={habits} width={MOBILE_LABEL_WIDTH} />
                 </View>
 
-                <ScrollView horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'}>
+                <ScrollView
+                  nativeID={HOVER_SCROLL_ID}
+                  horizontal
+                  showsHorizontalScrollIndicator={Platform.OS === 'web'}
+                >
                   <View>
                     <PulseChart series={pulseSeries} gridWidth={mobileGridWidth} />
                     <HabitMatrixGrid
@@ -329,7 +371,11 @@ export function OnPaceScreen() {
                 >
                   {desktopGridWidth > 0 ? (
                     desktopNeedsScroll ? (
-                      <ScrollView horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'}>
+                      <ScrollView
+                        nativeID={HOVER_SCROLL_ID}
+                        horizontal
+                        showsHorizontalScrollIndicator={Platform.OS === 'web'}
+                      >
                         <View>
                           <PulseChart series={pulseSeries} gridWidth={effectiveDesktopGridWidth} />
                           <HabitMatrixGrid
