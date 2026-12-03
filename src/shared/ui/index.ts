@@ -7,6 +7,7 @@ export {
   type TimePickerFieldProps,
 } from './DateTimePickers';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
+export { LinkifiedText, type LinkifiedTextProps } from './LinkifiedText';
 export { ScreenContainer, type ScreenContainerProps } from './ScreenContainer';
 export { StatusBadge, type StatusBadgeProps, type StatusBadgeVariant } from './StatusBadge';
 export { SurfaceCard, type SurfaceCardProps, type SurfaceVariant } from './SurfaceCard';

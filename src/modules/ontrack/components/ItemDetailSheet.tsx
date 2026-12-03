@@ -6,7 +6,7 @@ import { resolveItemAccentColor } from '@/modules/ontrack/components/colorHelper
 import { type OnTrackItem, type OnTrackType } from '@/modules/ontrack/types';
 import { formatAlertConfigEs } from '@/modules/ontrack/utils/alertUtils';
 import { formatDateHeadingEs, formatTime12hEs } from '@/modules/ontrack/utils/dateUtils';
-import { AppText, Button, StatusBadge } from '@/shared/ui';
+import { AppText, Button, LinkifiedText, StatusBadge } from '@/shared/ui';
 
 export interface ItemDetailSheetProps {
   item: OnTrackItem | null;
@@ -49,17 +49,19 @@ export function ItemDetailSheet({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        style={[styles.backdrop, isDesktop ? styles.backdropCenter : styles.backdropBottom]}
-        onPress={onClose}
-      >
+      <View style={[styles.backdrop, isDesktop ? styles.backdropCenter : styles.backdropBottom]}>
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar detalle"
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
+        <View
           style={[
             styles.sheet,
             isDesktop ? styles.sheetDesktop : styles.sheetMobile,
             { backgroundColor: colors['surface-raised'], borderColor: colors['border-subtle'] },
           ]}
-          onPress={(e) => e.stopPropagation()}
         >
           <View style={styles.header}>
             <View style={styles.headerBadges}>
@@ -137,7 +139,7 @@ export function ItemDetailSheet({
                 <AppText variant="caption" tone="tertiary">
                   NOTAS
                 </AppText>
-                <AppText variant="body-sm">{item.notes}</AppText>
+                <LinkifiedText variant="body-sm" text={item.notes} />
               </View>
             ) : null}
 
@@ -175,8 +177,8 @@ export function ItemDetailSheet({
               />
             </View>
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

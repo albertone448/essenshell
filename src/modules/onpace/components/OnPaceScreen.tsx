@@ -22,6 +22,7 @@ import { buildMonthlyPulseSeries } from '@/modules/onpace/utils/pulseUtils';
 import { AppText, Button, StatusBadge, SurfaceCard } from '@/shared/ui';
 
 const DESKTOP_LABEL_WIDTH = 128;
+const DESKTOP_MIN_CELL_STEP = 26;
 const MOBILE_LABEL_WIDTH = 112;
 const MOBILE_CELL_STEP = 32;
 
@@ -59,6 +60,9 @@ export function OnPaceScreen() {
 
   const daysInMonth = getDaysInMonth(data.monthStart);
   const mobileGridWidth = daysInMonth * MOBILE_CELL_STEP;
+  const desktopMinGridWidth = daysInMonth * DESKTOP_MIN_CELL_STEP;
+  const desktopNeedsScroll = desktopGridWidth > 0 && desktopGridWidth < desktopMinGridWidth;
+  const effectiveDesktopGridWidth = desktopNeedsScroll ? desktopMinGridWidth : desktopGridWidth;
   const readOnlyMonth = !data.isCurrentMonth;
 
   const handleToggleHabit = async (habitId: string, logDate: string) => {
@@ -317,19 +321,37 @@ export function OnPaceScreen() {
                   }}
                 >
                   {desktopGridWidth > 0 ? (
-                    <>
-                      <PulseChart series={pulseSeries} gridWidth={desktopGridWidth} />
-                      <HabitMatrixGrid
-                        monthStart={data.monthStart}
-                        todayIso={data.todayIso}
-                        selectedDayIso={data.selectedDayIso}
-                        habits={habits}
-                        loggedKeySet={data.loggedKeySet}
-                        gridWidth={desktopGridWidth}
-                        onSelectDay={data.setSelectedDayIso}
-                        onToggleHabit={(habitId, iso) => void handleToggleHabit(habitId, iso)}
-                      />
-                    </>
+                    desktopNeedsScroll ? (
+                      <ScrollView horizontal showsHorizontalScrollIndicator>
+                        <View>
+                          <PulseChart series={pulseSeries} gridWidth={effectiveDesktopGridWidth} />
+                          <HabitMatrixGrid
+                            monthStart={data.monthStart}
+                            todayIso={data.todayIso}
+                            selectedDayIso={data.selectedDayIso}
+                            habits={habits}
+                            loggedKeySet={data.loggedKeySet}
+                            gridWidth={effectiveDesktopGridWidth}
+                            onSelectDay={data.setSelectedDayIso}
+                            onToggleHabit={(habitId, iso) => void handleToggleHabit(habitId, iso)}
+                          />
+                        </View>
+                      </ScrollView>
+                    ) : (
+                      <>
+                        <PulseChart series={pulseSeries} gridWidth={effectiveDesktopGridWidth} />
+                        <HabitMatrixGrid
+                          monthStart={data.monthStart}
+                          todayIso={data.todayIso}
+                          selectedDayIso={data.selectedDayIso}
+                          habits={habits}
+                          loggedKeySet={data.loggedKeySet}
+                          gridWidth={effectiveDesktopGridWidth}
+                          onSelectDay={data.setSelectedDayIso}
+                          onToggleHabit={(habitId, iso) => void handleToggleHabit(habitId, iso)}
+                        />
+                      </>
+                    )
                   ) : null}
                 </View>
               </View>
@@ -403,6 +425,7 @@ const styles = StyleSheet.create({
   titleBlock: {
     gap: tokens.space['0.5'],
     flex: 1,
+    minWidth: 220,
   },
   titleRow: {
     flexDirection: 'row',
