@@ -79,6 +79,7 @@ export function SettingsScreen() {
 
   const [isEditingSchedule, setIsEditingSchedule] = useState(false);
   const [notificationsDraft, setNotificationsDraft] = useState<boolean | null>(null);
+  const [dailyEmailDraft, setDailyEmailDraft] = useState<boolean | null>(null);
   const [timezoneDraft, setTimezoneDraft] = useState<string | null>(null);
   const [alertTimeDraft, setAlertTimeDraft] = useState<string | null>(null);
   const [savingSchedule, setSavingSchedule] = useState(false);
@@ -88,6 +89,10 @@ export function SettingsScreen() {
   } | null>(null);
 
   const notificationsEnabled = notificationsDraft ?? profile?.notifications_enabled ?? true;
+  const ontrackDailyEmailEnabled = dailyEmailDraft ?? profile?.ontrack_daily_email_enabled ?? false;
+  const ontrackModule = activeModules.find((mod) => mod.definition.id === 'ontrack');
+  const isOnTrackDailyEmailPaused =
+    !notificationsEnabled || !ontrackModule || ontrackModule.notificationsMuted;
   const timezoneInput = timezoneDraft ?? (profile?.timezone || 'America/Costa_Rica');
   const alertTimeInput =
     alertTimeDraft ?? normalizeTimeHHMM(profile?.default_alert_time) ?? '07:00';
@@ -210,6 +215,29 @@ export function SettingsScreen() {
     }
     await refreshProfile();
     setNotificationsDraft(null);
+  };
+
+  const handleToggleOnTrackDailyEmail = async (enabled: boolean) => {
+    setDailyEmailDraft(enabled);
+    setScheduleFeedback(null);
+    if (!user || !isSupabaseConfigured) {
+      return;
+    }
+    const { error } = await supabase
+      .from('profiles')
+      .update({ ontrack_daily_email_enabled: enabled })
+      .eq('id', user.id);
+
+    if (error) {
+      setDailyEmailDraft(null);
+      setScheduleFeedback({
+        tone: 'error',
+        text: 'No pudimos actualizar la preferencia del correo diario.',
+      });
+      return;
+    }
+    await refreshProfile();
+    setDailyEmailDraft(null);
   };
 
   const handleSaveSchedule = async () => {
@@ -486,6 +514,36 @@ export function SettingsScreen() {
                   thumbColor={colors['surface-raised']}
                   accessibilityLabel="Activar avisos de módulos por Telegram"
                 />
+              </View>
+
+              <View style={[styles.subSection, { borderTopColor: colors['border-subtle'] }]}>
+                <View style={styles.toggleRow}>
+                  <View style={styles.toggleCopy}>
+                    <AppText variant="label">Resumen diario de OnTrack por correo</AppText>
+                    <AppText variant="body-sm" tone="secondary">
+                      Un único correo al día a tu hora estándar (
+                      {formatTime12hEs(alertTimeInput) ?? '7:00 a. m.'}) con tareas atrasadas y
+                      pendientes de hoy.
+                    </AppText>
+                  </View>
+                  <Switch
+                    value={ontrackDailyEmailEnabled}
+                    onValueChange={(value) => void handleToggleOnTrackDailyEmail(value)}
+                    trackColor={{ false: colors['border-subtle'], true: colors.brand }}
+                    thumbColor={colors['surface-raised']}
+                    accessibilityLabel="Activar resumen diario de OnTrack por correo"
+                  />
+                </View>
+
+                {ontrackDailyEmailEnabled && isOnTrackDailyEmailPaused ? (
+                  <AppText variant="caption" tone="tertiary">
+                    {!notificationsEnabled
+                      ? 'El envío queda pausado mientras los avisos globales estén desactivados.'
+                      : !ontrackModule
+                        ? 'El envío queda pausado mientras el módulo OnTrack esté desactivado.'
+                        : 'El envío queda pausado mientras OnTrack esté silenciado.'}
+                  </AppText>
+                ) : null}
               </View>
 
               {activeModules.length > 0 ? (

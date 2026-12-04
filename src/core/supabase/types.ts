@@ -6,6 +6,7 @@ export interface ProfileRow {
   birth_date: string | null;
   default_alert_time: string;
   notifications_enabled: boolean;
+  ontrack_daily_email_enabled: boolean;
   onboarding_completed_at: string | null;
   telegram_chat_id: number | null;
   telegram_linked_at: string | null;

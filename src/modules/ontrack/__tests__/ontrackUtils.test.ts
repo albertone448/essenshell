@@ -11,6 +11,10 @@ import {
   buildWeekDates,
   getItemsForCalendarDate,
 } from '@/modules/ontrack/utils/calendarUtils';
+import {
+  buildOnTrackDailyDigest,
+  renderOnTrackDailyEmail,
+} from '@/modules/ontrack/utils/dailyEmailUtils';
 import { formatTime12hEs, getTodayIsoInTimezone } from '@/modules/ontrack/utils/dateUtils';
 import { groupItemsForListView } from '@/modules/ontrack/utils/listUtils';
 import {
@@ -615,5 +619,96 @@ describe('summaryUtils', () => {
       text: 'Al día',
       tone: 'muted',
     });
+  });
+});
+
+describe('dailyEmailUtils', () => {
+  const typesById = new Map([
+    ['t-pagos', { id: 't-pagos', name: 'Pagos', color: 'azul' as const }],
+    ['t-personal', { id: 't-personal', name: 'Personal', color: 'violeta' as const }],
+  ]);
+
+  it('includes overdue tasks, excludes past events, sorts today timed then punctual then routine, and renders branded HTML', () => {
+    const items = [
+      makeItem({
+        id: 'past-event',
+        kind: 'event',
+        due_date: '2026-12-03',
+        title: 'Evento pasado que no debe salir',
+      }),
+      makeItem({
+        id: 'overdue-daily',
+        kind: 'task',
+        due_date: '2026-12-03',
+        is_daily: true,
+        cadence: 'routine',
+        title: 'Diaria vencida',
+      }),
+      makeItem({
+        id: 'overdue-task',
+        kind: 'task',
+        due_date: '2026-12-02',
+        type_id: 't-pagos',
+        title: 'Pagar internet',
+      }),
+      makeItem({
+        id: 'today-routine',
+        kind: 'task',
+        due_date: '2026-12-04',
+        cadence: 'routine',
+        type_id: 't-personal',
+        title: 'Ordenar escritorio',
+      }),
+      makeItem({
+        id: 'today-punctual',
+        kind: 'task',
+        due_date: '2026-12-04',
+        cadence: 'punctual',
+        type_id: 't-pagos',
+        title: 'Enviar factura',
+      }),
+      makeItem({
+        id: 'today-event-timed',
+        kind: 'event',
+        due_date: '2026-12-04',
+        due_time: '09:30',
+        cadence: 'punctual',
+        type_id: 't-personal',
+        title: 'Cita médica',
+      }),
+    ];
+
+    const digest = buildOnTrackDailyDigest(items, typesById, '2026-12-04');
+    expect(digest.isEmpty).toBe(false);
+    expect(digest.overdue.map((i) => i.id)).toEqual(['overdue-task']);
+    expect(digest.today.map((i) => i.id)).toEqual([
+      'today-event-timed',
+      'today-punctual',
+      'today-routine',
+    ]);
+
+    const rendered = renderOnTrackDailyEmail({ digest, defaultAlertTime: '07:00' });
+    expect(rendered.subject).toContain('4 pendientes para hoy');
+    expect(rendered.htmlContent).toContain('#1F4A35');
+    expect(rendered.htmlContent).toContain('#2F6DB5'); // azul strong
+    expect(rendered.htmlContent).toContain('#D1B9DE'); // violeta muted for routine
+    expect(rendered.htmlContent).toContain('Pagar internet');
+    expect(rendered.htmlContent).toContain('Cita médica');
+    expect(rendered.htmlContent).not.toContain('Evento pasado que no debe salir');
+    expect(rendered.textContent).toContain('ATRASADAS (1)');
+    expect(rendered.textContent).toContain('PARA HOY (3)');
+  });
+
+  it('renders a calm empty-day email when there are no overdue or today items', () => {
+    const digest = buildOnTrackDailyDigest([], typesById, '2026-12-04');
+    expect(digest.isEmpty).toBe(true);
+
+    const rendered = renderOnTrackDailyEmail({ digest, defaultAlertTime: '07:00' });
+    expect(rendered.subject).toContain('Estás al día');
+    expect(rendered.htmlContent).toContain('De momento no hay nada programado para hoy.');
+    expect(rendered.htmlContent).toContain('Estás al día.');
+    expect(rendered.textContent).toContain(
+      'De momento no hay nada programado para hoy. Estás al día.',
+    );
   });
 });

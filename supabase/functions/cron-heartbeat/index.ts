@@ -1,6 +1,13 @@
 import rrulePkg from 'npm:rrule@2.8.1';
 
 import { jsonResponse } from '../_shared/cors.ts';
+import { sendBrevoEmail } from '../_shared/email.ts';
+import {
+  buildOnTrackDailyDigest,
+  type DailyDigestRawItem,
+  type DailyDigestTypeInfo,
+  renderOnTrackDailyEmail,
+} from '../_shared/ontrackDailyEmail.ts';
 import { createAdminClient } from '../_shared/supabaseAdmin.ts';
 import {
   escapeTelegramHtml,
@@ -192,20 +199,34 @@ Deno.serve(async (req) => {
     const admin = createAdminClient();
     const nowIso = new Date().toISOString();
 
-    // Load user timezone/default_alert_time map (also serves as DB heartbeat)
+    // Load user timezone/default_alert_time/email preferences map (also serves as DB heartbeat)
     const { data: profiles, error: profilesError } = await admin
       .from('profiles')
-      .select('id, timezone, default_alert_time');
+      .select(
+        'id, display_name, timezone, default_alert_time, notifications_enabled, ontrack_daily_email_enabled',
+      );
 
     if (profilesError) {
       return jsonResponse({ ok: false, error: 'Database heartbeat failed.' }, 500);
     }
 
-    const profileMap = new Map<string, { timezone: string; defaultAlertTime: string }>();
+    const profileMap = new Map<
+      string,
+      {
+        displayName: string | null;
+        timezone: string;
+        defaultAlertTime: string;
+        notificationsEnabled: boolean;
+        ontrackDailyEmailEnabled: boolean;
+      }
+    >();
     for (const p of profiles ?? []) {
       profileMap.set(p.id, {
+        displayName: p.display_name ?? null,
         timezone: p.timezone || 'America/Costa_Rica',
         defaultAlertTime: (p.default_alert_time || '07:00:00').slice(0, 5),
+        notificationsEnabled: p.notifications_enabled ?? true,
+        ontrackDailyEmailEnabled: p.ontrack_daily_email_enabled ?? false,
       });
     }
 
@@ -703,6 +724,124 @@ Deno.serve(async (req) => {
       }
     }
 
+    // 5. OnTrack optional daily summary email via Brevo HTTP API (idempotent per user + local day)
+    let ontrackDailyEmailsSent = 0;
+    let ontrackDailyEmailsFailed = 0;
+
+    const { data: ontrackActiveModules } = await admin
+      .from('user_modules')
+      .select('user_id')
+      .eq('module_id', 'ontrack')
+      .eq('enabled', true)
+      .eq('notifications_muted', false);
+
+    for (const modRow of ontrackActiveModules ?? []) {
+      const userId = modRow.user_id as string;
+      const profile = profileMap.get(userId);
+      if (!profile || !profile.notificationsEnabled || !profile.ontrackDailyEmailEnabled) {
+        continue;
+      }
+
+      const todayIso = getTodayInTimezone(profile.timezone);
+      const localHHMM = getLocalHHMM(profile.timezone);
+
+      if (localHHMM < profile.defaultAlertTime) {
+        continue;
+      }
+
+      // Fast pre-check before atomic claim
+      const { data: existingLog } = await admin
+        .from('ontrack_daily_email_log')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('ref_date', todayIso)
+        .maybeSingle();
+
+      if (existingLog) {
+        continue;
+      }
+
+      const { data: claimed } = await admin
+        .from('ontrack_daily_email_log')
+        .upsert(
+          {
+            user_id: userId,
+            ref_date: todayIso,
+            status: 'sent',
+            sent_at: nowIso,
+          },
+          { onConflict: 'user_id,ref_date', ignoreDuplicates: true },
+        )
+        .select('id')
+        .maybeSingle();
+
+      if (!claimed) {
+        continue;
+      }
+
+      const { data: authUserRes, error: authUserErr } = await admin.auth.admin.getUserById(userId);
+      const userEmail = authUserRes?.user?.email?.trim();
+
+      if (authUserErr || !userEmail) {
+        ontrackDailyEmailsFailed += 1;
+        await admin
+          .from('ontrack_daily_email_log')
+          .update({
+            status: 'failed',
+            error_message: 'Missing user email address',
+          })
+          .eq('id', claimed.id);
+        continue;
+      }
+
+      const [itemsRes, typesRes] = await Promise.all([
+        admin
+          .from('ontrack_items')
+          .select('id, kind, title, due_date, due_time, cadence, is_daily, status, type_id')
+          .eq('user_id', userId)
+          .eq('status', 'pending')
+          .lte('due_date', todayIso),
+        admin.from('ontrack_types').select('id, name, color').eq('user_id', userId),
+      ]);
+
+      const typesById = new Map<string, DailyDigestTypeInfo>();
+      for (const t of (typesRes.data ?? []) as DailyDigestTypeInfo[]) {
+        typesById.set(t.id, t);
+      }
+
+      const digest = buildOnTrackDailyDigest(
+        (itemsRes.data ?? []) as DailyDigestRawItem[],
+        typesById,
+        todayIso,
+      );
+
+      const rendered = renderOnTrackDailyEmail({
+        digest,
+        defaultAlertTime: profile.defaultAlertTime,
+      });
+
+      const delivery = await sendBrevoEmail({
+        toEmail: userEmail,
+        toName: profile.displayName,
+        subject: rendered.subject,
+        htmlContent: rendered.htmlContent,
+        textContent: rendered.textContent,
+      });
+
+      if (delivery.ok) {
+        ontrackDailyEmailsSent += 1;
+      } else {
+        ontrackDailyEmailsFailed += 1;
+        await admin
+          .from('ontrack_daily_email_log')
+          .update({
+            status: 'failed',
+            error_message: delivery.error ?? 'Unknown Brevo error',
+          })
+          .eq('id', claimed.id);
+      }
+    }
+
     return jsonResponse({
       ok: true,
       timestamp: nowIso,
@@ -714,6 +853,8 @@ Deno.serve(async (req) => {
       occurrencesAdded,
       onpaceEmptyDaySent,
       onpaceMonthlySent,
+      ontrackDailyEmailsSent,
+      ontrackDailyEmailsFailed,
     });
   } catch {
     return jsonResponse({ ok: false, error: 'Unexpected cron error.' }, 500);
