@@ -45,11 +45,28 @@ export interface OnTrackSeries {
   updated_at: string;
 }
 
+export interface OnTrackCalendarSubscription {
+  id: string;
+  user_id: string;
+  name: string;
+  feed_url: string;
+  type_id: string | null;
+  default_alerts: OnTrackAlertConfig[];
+  enabled: boolean;
+  last_synced_at: string | null;
+  last_sync_status: 'ok' | 'error' | null;
+  last_sync_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface OnTrackItem {
   id: string;
   user_id: string;
   series_id: string | null;
   occurrence_date: string | null;
+  subscription_id: string | null;
+  external_uid: string | null;
   kind: OnTrackItemKind;
   title: string;
   notes: string | null;

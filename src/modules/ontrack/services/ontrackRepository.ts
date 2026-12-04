@@ -1,6 +1,12 @@
-import { isSupabaseConfigured, supabase } from '@/core/supabase';
+import {
+  isSupabaseConfigured,
+  supabase,
+  supabasePublishableKey,
+  supabaseUrl,
+} from '@/core/supabase';
 import {
   type OnTrackAlertConfig,
+  type OnTrackCalendarSubscription,
   type OnTrackCategoryColor,
   type OnTrackItem,
   type OnTrackItemKind,
@@ -13,6 +19,7 @@ import {
   getTodayIsoInTimezone,
   normalizeTimeHHMM,
 } from '@/modules/ontrack/utils/dateUtils';
+import { normalizeAndValidateFeedUrl } from '@/modules/ontrack/utils/icsUtils';
 import {
   classifyCadence,
   expandOccurrences,
@@ -25,6 +32,26 @@ export interface OnTrackSnapshot {
   types: OnTrackType[];
   series: OnTrackSeries[];
   items: OnTrackItem[];
+  subscriptions: OnTrackCalendarSubscription[];
+}
+
+export interface UpsertSubscriptionInput {
+  userId: string;
+  id?: string;
+  name: string;
+  feedUrl: string;
+  typeId: string | null;
+  defaultAlerts: OnTrackAlertConfig[];
+  enabled?: boolean;
+}
+
+export interface SyncSubscriptionResponse {
+  ok: boolean;
+  created: number;
+  updated: number;
+  deleted: number;
+  totalUpcoming: number;
+  error?: string;
 }
 
 export interface CreateOnTrackInput {
@@ -119,12 +146,12 @@ export async function ensureSeededTypes(): Promise<void> {
 
 export async function fetchOnTrackSnapshot(userId: string): Promise<OnTrackSnapshot> {
   if (!isSupabaseConfigured) {
-    return { types: [], series: [], items: [] };
+    return { types: [], series: [], items: [], subscriptions: [] };
   }
 
   await ensureSeededTypes();
 
-  const [typesRes, seriesRes, itemsRes] = await Promise.all([
+  const [typesRes, seriesRes, itemsRes, subsRes] = await Promise.all([
     supabase
       .from('ontrack_types')
       .select('*')
@@ -141,6 +168,11 @@ export async function fetchOnTrackSnapshot(userId: string): Promise<OnTrackSnaps
       .eq('user_id', userId)
       .neq('status', 'expired')
       .order('due_date', { ascending: true, nullsFirst: false }),
+    supabase
+      .from('ontrack_calendar_subscriptions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
   ]);
 
   if (typesRes.error) {
@@ -152,11 +184,15 @@ export async function fetchOnTrackSnapshot(userId: string): Promise<OnTrackSnaps
   if (itemsRes.error) {
     throw new Error('No pudimos cargar tus tareas y eventos.');
   }
+  if (subsRes.error) {
+    throw new Error('No pudimos cargar tus calendarios suscritos.');
+  }
 
   return {
     types: (typesRes.data ?? []) as OnTrackType[],
     series: (seriesRes.data ?? []) as OnTrackSeries[],
     items: (itemsRes.data ?? []) as OnTrackItem[],
+    subscriptions: (subsRes.data ?? []) as OnTrackCalendarSubscription[],
   };
 }
 
@@ -698,5 +734,157 @@ export async function deleteSeriesAndFuturePending(
   const { error } = await supabase.from('ontrack_series').delete().eq('id', seriesId);
   if (error) {
     throw new Error('No pudimos eliminar la serie recurrente.');
+  }
+}
+
+export async function upsertCalendarSubscription(
+  input: UpsertSubscriptionInput,
+): Promise<OnTrackCalendarSubscription> {
+  const cleanName = input.name.trim();
+  if (!cleanName) {
+    throw new Error('Escribe un nombre para el calendario.');
+  }
+
+  const validated = normalizeAndValidateFeedUrl(input.feedUrl);
+  if (validated.error || !validated.url) {
+    throw new Error(validated.error ?? 'Enlace de calendario inválido.');
+  }
+
+  if (input.id) {
+    const { data, error } = await supabase
+      .from('ontrack_calendar_subscriptions')
+      .update({
+        name: cleanName,
+        feed_url: validated.url,
+        type_id: input.typeId,
+        default_alerts: input.defaultAlerts,
+        ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
+      })
+      .eq('id', input.id)
+      .select('*')
+      .single();
+
+    if (error || !data) {
+      throw new Error('No pudimos actualizar la suscripción.');
+    }
+    return data as OnTrackCalendarSubscription;
+  }
+
+  const { data, error } = await supabase
+    .from('ontrack_calendar_subscriptions')
+    .insert({
+      user_id: input.userId,
+      name: cleanName,
+      feed_url: validated.url,
+      type_id: input.typeId,
+      default_alerts: input.defaultAlerts,
+      enabled: input.enabled ?? true,
+    })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error('No pudimos guardar la suscripción.');
+  }
+  return data as OnTrackCalendarSubscription;
+}
+
+export async function toggleCalendarSubscriptionEnabled(
+  subscriptionId: string,
+  enabled: boolean,
+): Promise<void> {
+  const { error } = await supabase
+    .from('ontrack_calendar_subscriptions')
+    .update({ enabled })
+    .eq('id', subscriptionId);
+
+  if (error) {
+    throw new Error('No pudimos actualizar el estado de la suscripción.');
+  }
+}
+
+export async function syncCalendarSubscription(
+  subscriptionId: string,
+): Promise<SyncSubscriptionResponse> {
+  if (!isSupabaseConfigured) {
+    return {
+      ok: false,
+      created: 0,
+      updated: 0,
+      deleted: 0,
+      totalUpcoming: 0,
+      error: 'Supabase no está configurado.',
+    };
+  }
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) {
+    return {
+      ok: false,
+      created: 0,
+      updated: 0,
+      deleted: 0,
+      totalUpcoming: 0,
+      error: 'No hay una sesión activa.',
+    };
+  }
+
+  const response = await fetch(`${supabaseUrl}/functions/v1/ontrack-sync-ics`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: supabasePublishableKey,
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ subscriptionId }),
+  });
+
+  const json = (await response.json().catch(() => null)) as SyncSubscriptionResponse | null;
+
+  if (!response.ok || !json?.ok) {
+    return {
+      ok: false,
+      created: 0,
+      updated: 0,
+      deleted: 0,
+      totalUpcoming: 0,
+      error: json?.error ?? 'No pudimos sincronizar este calendario.',
+    };
+  }
+
+  return json;
+}
+
+export async function deleteCalendarSubscription(
+  subscriptionId: string,
+  todayIso: string,
+): Promise<void> {
+  // 1. Delete future synced events (cascades ontrack_alerts)
+  const { error: deleteFutureErr } = await supabase
+    .from('ontrack_items')
+    .delete()
+    .eq('subscription_id', subscriptionId)
+    .gte('due_date', todayIso);
+
+  if (deleteFutureErr) {
+    throw new Error('No pudimos limpiar los eventos futuros del calendario.');
+  }
+
+  // 2. Preserve past history by detaching subscription_id
+  await supabase
+    .from('ontrack_items')
+    .update({ subscription_id: null })
+    .eq('subscription_id', subscriptionId)
+    .lt('due_date', todayIso);
+
+  // 3. Delete subscription row
+  const { error: deleteSubErr } = await supabase
+    .from('ontrack_calendar_subscriptions')
+    .delete()
+    .eq('id', subscriptionId);
+
+  if (deleteSubErr) {
+    throw new Error('No pudimos eliminar la suscripción.');
   }
 }

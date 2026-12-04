@@ -4,7 +4,11 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
 import { ItemRow } from '@/modules/ontrack/components/ItemRow';
-import { type OnTrackItem, type OnTrackType } from '@/modules/ontrack/types';
+import {
+  type OnTrackCalendarSubscription,
+  type OnTrackItem,
+  type OnTrackType,
+} from '@/modules/ontrack/types';
 import {
   buildMonthGrid,
   buildWeekDates,
@@ -24,6 +28,7 @@ import { AppText, Button, SurfaceCard } from '@/shared/ui';
 export interface CalendarViewProps {
   items: readonly OnTrackItem[];
   typesById: ReadonlyMap<string, OnTrackType>;
+  subscriptionsById?: ReadonlyMap<string, OnTrackCalendarSubscription>;
   todayIso: string;
   onToggleComplete: (item: OnTrackItem) => void;
   onSelectItem: (item: OnTrackItem) => void;
@@ -39,6 +44,7 @@ const WEEKDAY_HEADERS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 export function CalendarView({
   items,
   typesById,
+  subscriptionsById,
   todayIso,
   onToggleComplete,
   onSelectItem,
@@ -110,6 +116,11 @@ export function CalendarView({
               key={item.id}
               item={item}
               type={item.type_id ? typesById.get(item.type_id) : undefined}
+              subscriptionName={
+                item.subscription_id
+                  ? subscriptionsById?.get(item.subscription_id)?.name
+                  : undefined
+              }
               todayIso={todayIso}
               isOverdue={
                 item.kind === 'task' &&
@@ -280,6 +291,11 @@ export function CalendarView({
                         key={item.id}
                         item={item}
                         type={item.type_id ? typesById.get(item.type_id) : undefined}
+                        subscriptionName={
+                          item.subscription_id
+                            ? subscriptionsById?.get(item.subscription_id)?.name
+                            : undefined
+                        }
                         todayIso={todayIso}
                         isOverdue={
                           item.kind === 'task' &&

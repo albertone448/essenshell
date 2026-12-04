@@ -1,4 +1,4 @@
-import { Check, FileText, Repeat } from 'lucide-react-native';
+import { CalendarSync, Check, FileText, Repeat } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
@@ -10,6 +10,7 @@ import { AppText } from '@/shared/ui';
 export interface ItemRowProps {
   item: OnTrackItem;
   type?: OnTrackType;
+  subscriptionName?: string;
   todayIso: string;
   isOverdue?: boolean;
   onToggleComplete?: (item: OnTrackItem) => void;
@@ -24,6 +25,7 @@ export interface ItemRowProps {
 export function ItemRow({
   item,
   type,
+  subscriptionName,
   todayIso,
   isOverdue = false,
   onToggleComplete,
@@ -46,6 +48,9 @@ export function ItemRow({
   }
   if (type) {
     metaParts.push(type.name);
+  }
+  if (subscriptionName) {
+    metaParts.push(subscriptionName);
   }
   if (isOverdue && item.due_date) {
     metaParts.push(formatOverdueLabelEs(item.due_date, todayIso));
@@ -111,7 +116,7 @@ export function ItemRow({
           </AppText>
         </View>
 
-        {metaParts.length > 0 || item.series_id || item.notes ? (
+        {metaParts.length > 0 || item.series_id || item.subscription_id || item.notes ? (
           <View style={styles.metaRow}>
             {metaParts.length > 0 ? (
               <AppText
@@ -125,6 +130,13 @@ export function ItemRow({
             ) : null}
 
             <View style={styles.indicators}>
+              {item.subscription_id ? (
+                <CalendarSync
+                  size={12}
+                  strokeWidth={tokens.icon.strokeWidth}
+                  color={colors['text-tertiary']}
+                />
+              ) : null}
               {item.series_id ? (
                 <Repeat
                   size={12}

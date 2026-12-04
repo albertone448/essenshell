@@ -164,7 +164,7 @@
 
 - **Navegación interna:**
   - Selector superior `[ Lista | Calendario ]` (sin segunda barra inferior en móvil).
-  - Accesos secundarios **`Recurrentes`** y **`Tipos`**: visibles en el encabezado en web/tablet (`≥ 600 px`) y agrupados dentro de un botón compacto **`⋯`** junto al título en móvil (`< 600 px`) para liberar espacio vertical.
+  - Accesos secundarios **`Recurrentes`**, **`Tipos`** y **`Calendarios`**: visibles en el encabezado en web/tablet (`≥ 600 px`) y agrupados dentro de un botón compacto **`⋯`** junto al título en móvil (`< 600 px`) para liberar espacio vertical. CONFIRMADO
   - Botón principal **`Nuevo`**: al tocarlo se reemplaza en ese mismo espacio por **`Tarea`**, **`Evento`** y un botón compacto **`X`** para cancelar. CONFIRMADO
 - **Vista `Lista` (scroll único con 5 secciones jerárquicas):**
   1. **Atrasadas** (solo si hay ≥ 1; acento semántico de error y tiempo vencido; las instancias vencidas de una serie siguen mostrándose aquí).
@@ -192,6 +192,7 @@
 - **Pantallas secundarias de gestión:**
   - **`Recurrentes`:** series activas separadas en *Tareas recurrentes* y *Eventos recurrentes* (color de Tipo, Título, regla legible en español, etiqueta `Rutina`/`Puntual` y próxima ocurrencia); permite editar serie (ocurrencias futuras) o eliminarla con confirmación conservando el historial. CONFIRMADO
   - **`Tipos`:** lista con punto de color, nombre y resumen de plantilla; CRUD con los 10 colores categóricos, selector visual de hora 12 h, confirmación de propagación a pendientes actuales, botón ocultar (`soft-archive`) y sección colapsable de *Tipos ocultos*. CONFIRMADO
+  - **`Calendarios` (suscripciones `.ics` / `webcal://` externas):** gestión por usuario de feeds públicos de calendario (ej. clubes deportivos en FotMob, calendarios académicos o eventos públicos) con nombre, URL (`webcal://` normalizado a `https://`), **Tipo** opcional, plantilla de **avisos por defecto** y estado activo/pausado. Sincroniza al instante al guardar, permite disparo manual (*Sincronizar ahora*) y se actualiza automáticamente cada **12 horas** desde `cron-heartbeat` dentro del horizonte de **90 días**, conciliando por `UID` (RFC 5545) reprogramaciones o cancelaciones futuras sin alterar eventos pasados (`due_date < hoy`). CONFIRMADO
 - **Estados de interfaz:** estados vacíos tranquilos con acceso directo a crear (`Todo al día` en Lista, vista vacía en `Recurrentes`), esqueletos de carga suaves y banner de error con botón *Reintentar*. CONFIRMADO
 
 ## 5. Arquitectura técnica implementada y descartados de `OnTrack`
@@ -213,6 +214,8 @@
   - Grilla horaria de 24 horas en la vista Semana para el MVP.
   - Sobreescritura manual de la clasificación rutina/puntual.
   - Borrado físico (`DELETE`) de Tipos (reemplazado por ocultado lógico / `soft-archive`).
+  - Integración acoplada a APIs deportivas propietarias o equipos predefinidos en código (reemplazada por suscripciones genéricas a enlaces públicos `.ics` / `webcal://` por usuario).
+  - Sincronización bidireccional hacia calendarios externos o calendarios privados que requieran OAuth/login.
 
 ## 6. Bitácora · Módulo `OnTrack`
 
@@ -241,6 +244,8 @@
 - 2026-12-04 · Antigravity · Implementación de avisos relativos personalizados en OnTrack (`AlertsEditor.tsx`, `alertUtils.ts` y pruebas en `ontrackUtils.test.ts`): añadido selector visual inline `+ Personalizado` sin `TextInput` numérico (columnas táctiles desplazables `1–59` min, `1–23` h, `1–99` días con autoajuste de rango, deduplicación, restricción de `Min`/`Horas` a elementos con hora fija y soporte de `at_time` en días), sin cambios en BD ni Edge Functions · Cobertura completa en Jest y coherencia visual con `DateTimePickers` · CONFIRMADO
 - 2026-12-04 · Notebook · Resumen diario opcional de `OnTrack` por correo HTML (desactivado por defecto, enviado a `default_alert_time` con idempotencia en `ontrack_daily_email_log`, incluyendo tareas atrasadas + agenda de hoy o mensaje tranquilo en días vacíos, sin correo nocturno previo) · Evitar spam de correos sueltos durante el día y ofrecer una vista ejecutiva fiel al diseño de Essenshell desde la bandeja de entrada · CONFIRMADO
 - 2026-12-04 · Antigravity · Implementación del resumen diario opcional de `OnTrack` por correo HTML: migración `20261204020000_add_ontrack_daily_email.sql` (`profiles.ontrack_daily_email_enabled` + tabla server-only `ontrack_daily_email_log` con 0 advertencias en advisors), interruptor en `Ajustes → Avisos y horario`, servicio compartido `_shared/email.ts` vía API HTTP de Brevo (`443`), motor puro y plantilla HTML/texto Essenshell (`dailyEmailUtils.ts` / `_shared/ontrackDailyEmail.ts`) con pruebas Jest e integración en `cron-heartbeat` desplegada y verificada · Cierre completo del canal de correo diario opcional · CONFIRMADO
+- 2026-12-04 · Notebook · Suscripciones a calendarios públicos externos (`.ics` / `webcal://`) en `OnTrack` (`Calendarios`): conciliación automática cada 12 h + disparo manual por `UID` dentro del horizonte de 90 días, heredando `Tipo` y avisos relativos sin modificar eventos pasados · Permitir sincronizar partidos de fútbol y agendas externas cambiantes sin depender de APIs propietarias ni quemar equipos en código · CONFIRMADO
+- 2026-12-04 · Antigravity · Implementación de suscripciones `.ics` / `webcal://` (`Calendarios`) en `OnTrack`: migración `20261204030000_add_ontrack_calendar_subscriptions.sql` (`ontrack_calendar_subscriptions` + `subscription_id`/`external_uid` en `ontrack_items`, 0 advertencias en advisors), motor RFC 5545 con protección SSRF e ignorado de sub-bloques `VALARM` (`_shared/icsSync.ts` + `icsUtils.ts` + pruebas Jest), Edge Function `ontrack-sync-ics` + paso 6 en `cron-heartbeat` cada 12 h desplegados y verificados, y UI completa (`Calendarios` en encabezado/menú `⋯`, `SubscriptionsManagerModal.tsx`, indicador de origen en `ItemRow` y `ItemDetailSheet`) · Soporte genérico multiusuario para calendarios externos en producción · CONFIRMADO
 
 ---
 

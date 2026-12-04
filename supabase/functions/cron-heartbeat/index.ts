@@ -2,6 +2,7 @@ import rrulePkg from 'npm:rrule@2.8.1';
 
 import { jsonResponse } from '../_shared/cors.ts';
 import { sendBrevoEmail } from '../_shared/email.ts';
+import { type SubscriptionRow, syncSubscriptionInDb } from '../_shared/icsSync.ts';
 import {
   buildOnTrackDailyDigest,
   type DailyDigestRawItem,
@@ -842,6 +843,51 @@ Deno.serve(async (req) => {
       }
     }
 
+    // 6. OnTrack external ICS calendar subscriptions sync (every 12 hours, max 5 per run)
+    let icsSynced = 0;
+    let icsFailed = 0;
+
+    const { data: ontrackEnabledUsers } = await admin
+      .from('user_modules')
+      .select('user_id')
+      .eq('module_id', 'ontrack')
+      .eq('enabled', true);
+
+    const enabledOnTrackUserIds = (ontrackEnabledUsers ?? []).map((r) => r.user_id as string);
+
+    if (enabledOnTrackUserIds.length > 0) {
+      const twelveHoursAgoIso = new Date(Date.now() - 12 * 3_600_000).toISOString();
+      const { data: dueSubs } = await admin
+        .from('ontrack_calendar_subscriptions')
+        .select('id, user_id, name, feed_url, type_id, default_alerts, enabled')
+        .eq('enabled', true)
+        .in('user_id', enabledOnTrackUserIds)
+        .or(`last_synced_at.is.null,last_synced_at.lt.${twelveHoursAgoIso}`)
+        .order('last_synced_at', { ascending: true, nullsFirst: true })
+        .limit(5);
+
+      for (const sub of (dueSubs ?? []) as SubscriptionRow[]) {
+        const profile = profileMap.get(sub.user_id);
+        const timezone = profile?.timezone ?? 'America/Costa_Rica';
+        const defaultAlertTime = profile?.defaultAlertTime ?? '07:00';
+        try {
+          const res = await syncSubscriptionInDb({
+            admin,
+            subscription: sub,
+            timezone,
+            defaultAlertTime,
+          });
+          if (res.ok) {
+            icsSynced += 1;
+          } else {
+            icsFailed += 1;
+          }
+        } catch {
+          icsFailed += 1;
+        }
+      }
+    }
+
     return jsonResponse({
       ok: true,
       timestamp: nowIso,
@@ -855,6 +901,8 @@ Deno.serve(async (req) => {
       onpaceMonthlySent,
       ontrackDailyEmailsSent,
       ontrackDailyEmailsFailed,
+      icsSynced,
+      icsFailed,
     });
   } catch {
     return jsonResponse({ ok: false, error: 'Unexpected cron error.' }, 500);

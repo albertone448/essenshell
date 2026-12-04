@@ -1,4 +1,14 @@
-import { Bell, Calendar, Clock, Pencil, RotateCcw, Slash, Trash2, X } from 'lucide-react-native';
+import {
+  Bell,
+  Calendar,
+  CalendarSync,
+  Clock,
+  Pencil,
+  RotateCcw,
+  Slash,
+  Trash2,
+  X,
+} from 'lucide-react-native';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
@@ -11,6 +21,7 @@ import { AppText, Button, LinkifiedText, StatusBadge } from '@/shared/ui';
 export interface ItemDetailSheetProps {
   item: OnTrackItem | null;
   type?: OnTrackType;
+  subscriptionName?: string;
   todayIso: string;
   defaultAlertTime: string;
   onClose: () => void;
@@ -27,6 +38,7 @@ export interface ItemDetailSheetProps {
 export function ItemDetailSheet({
   item,
   type,
+  subscriptionName,
   todayIso,
   defaultAlertTime,
   onClose,
@@ -94,6 +106,24 @@ export function ItemDetailSheet({
               <StatusBadge variant="warning" label="Omitida" />
             ) : null}
 
+            {item.subscription_id ? (
+              <View
+                style={[
+                  styles.syncBanner,
+                  {
+                    backgroundColor: colors['surface-sunken'],
+                    borderColor: colors['border-subtle'],
+                  },
+                ]}
+              >
+                <CalendarSync size={tokens.icon.size.sm} color={colors['brand-text']} />
+                <AppText variant="caption" tone="secondary" style={styles.syncBannerText}>
+                  Sincronizado desde {subscriptionName ?? 'calendario externo'}. Los cambios de
+                  fecha u hora se actualizan automáticamente.
+                </AppText>
+              </View>
+            ) : null}
+
             <View style={styles.metaList}>
               <View style={styles.metaItem}>
                 <Calendar size={tokens.icon.size.sm} color={colors['text-secondary']} />
@@ -144,12 +174,14 @@ export function ItemDetailSheet({
             ) : null}
 
             <View style={styles.actions}>
-              <Button
-                label="Editar"
-                variant="secondary"
-                icon={<Pencil size={tokens.icon.size.sm} color={colors['text-primary']} />}
-                onPress={() => onEdit(item)}
-              />
+              {!item.subscription_id ? (
+                <Button
+                  label="Editar"
+                  variant="secondary"
+                  icon={<Pencil size={tokens.icon.size.sm} color={colors['text-primary']} />}
+                  onPress={() => onEdit(item)}
+                />
+              ) : null}
 
               {item.kind === 'task' && !isFinished ? (
                 <Button
@@ -255,6 +287,18 @@ const styles = StyleSheet.create({
     borderRadius: tokens.radius.md,
     padding: tokens.space['3'],
     gap: tokens.space['1'],
+  },
+  syncBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['2'],
+    borderWidth: tokens.border.hairline,
+    borderRadius: tokens.radius.md,
+    paddingHorizontal: tokens.space['3'],
+    paddingVertical: tokens.space['2'],
+  },
+  syncBannerText: {
+    flex: 1,
   },
   actions: {
     flexDirection: 'row',

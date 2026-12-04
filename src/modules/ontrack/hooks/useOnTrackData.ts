@@ -6,18 +6,25 @@ import {
   createItemOrSeries,
   type CreateOnTrackInput,
   createType,
+  deleteCalendarSubscription,
   deleteItem,
   deleteSeriesAndFuturePending,
   fetchOnTrackSnapshot,
   restoreType,
   setTaskStatus,
+  syncCalendarSubscription,
+  type SyncSubscriptionResponse,
+  toggleCalendarSubscriptionEnabled,
   updateSeriesFutureOccurrences,
   updateStandaloneItem,
   updateType,
+  upsertCalendarSubscription,
+  type UpsertSubscriptionInput,
   type UpsertTypeInput,
 } from '@/modules/ontrack/services/ontrackRepository';
 import {
   type OnTrackAlertConfig,
+  type OnTrackCalendarSubscription,
   type OnTrackItem,
   type OnTrackSeries,
   type OnTrackType,
@@ -34,6 +41,7 @@ export function useOnTrackData() {
   const [types, setTypes] = useState<OnTrackType[]>([]);
   const [series, setSeries] = useState<OnTrackSeries[]>([]);
   const [items, setItems] = useState<OnTrackItem[]>([]);
+  const [subscriptions, setSubscriptions] = useState<OnTrackCalendarSubscription[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +56,7 @@ export function useOnTrackData() {
       setTypes(snapshot.types);
       setSeries(snapshot.series);
       setItems(snapshot.items);
+      setSubscriptions(snapshot.subscriptions);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos cargar tus datos de OnTrack.');
     } finally {
@@ -70,6 +79,7 @@ export function useOnTrackData() {
         setTypes(snapshot.types);
         setSeries(snapshot.series);
         setItems(snapshot.items);
+        setSubscriptions(snapshot.subscriptions);
         setError(null);
       } catch (err) {
         if (!isMounted) {
@@ -91,6 +101,10 @@ export function useOnTrackData() {
   }, [user]);
 
   const typesById = useMemo(() => new Map(types.map((t) => [t.id, t])), [types]);
+  const subscriptionsById = useMemo(
+    () => new Map(subscriptions.map((s) => [s.id, s])),
+    [subscriptions],
+  );
   const activeTypes = useMemo(() => types.filter((t) => !t.archived_at), [types]);
   const archivedTypes = useMemo(() => types.filter((t) => Boolean(t.archived_at)), [types]);
 
@@ -238,6 +252,44 @@ export function useOnTrackData() {
     [todayIso, refresh],
   );
 
+  const handleSaveSubscription = useCallback(
+    async (
+      input: Omit<UpsertSubscriptionInput, 'userId'>,
+    ): Promise<SyncSubscriptionResponse | null> => {
+      if (!user) return null;
+      const saved = await upsertCalendarSubscription({ ...input, userId: user.id });
+      const syncResult = await syncCalendarSubscription(saved.id);
+      await refresh();
+      return syncResult;
+    },
+    [user, refresh],
+  );
+
+  const handleToggleSubscription = useCallback(
+    async (subscriptionId: string, enabled: boolean) => {
+      await toggleCalendarSubscriptionEnabled(subscriptionId, enabled);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const handleSyncSubscription = useCallback(
+    async (subscriptionId: string): Promise<SyncSubscriptionResponse> => {
+      const result = await syncCalendarSubscription(subscriptionId);
+      await refresh();
+      return result;
+    },
+    [refresh],
+  );
+
+  const handleDeleteSubscription = useCallback(
+    async (subscriptionId: string) => {
+      await deleteCalendarSubscription(subscriptionId, todayIso);
+      await refresh();
+    },
+    [todayIso, refresh],
+  );
+
   return {
     userId: user?.id ?? null,
     timezone,
@@ -249,6 +301,8 @@ export function useOnTrackData() {
     typesById,
     series,
     items,
+    subscriptions,
+    subscriptionsById,
     loading,
     error,
     refresh,
@@ -262,5 +316,9 @@ export function useOnTrackData() {
     restoreType: handleRestoreType,
     updateSeries: handleUpdateSeries,
     deleteSeries: handleDeleteSeries,
+    saveSubscription: handleSaveSubscription,
+    toggleSubscription: handleToggleSubscription,
+    syncSubscription: handleSyncSubscription,
+    deleteSubscription: handleDeleteSubscription,
   };
 }

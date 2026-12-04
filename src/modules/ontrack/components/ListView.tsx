@@ -4,7 +4,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
 import { ItemRow } from '@/modules/ontrack/components/ItemRow';
-import { type OnTrackItem, type OnTrackType } from '@/modules/ontrack/types';
+import {
+  type OnTrackCalendarSubscription,
+  type OnTrackItem,
+  type OnTrackType,
+} from '@/modules/ontrack/types';
 import { formatDateHeadingEs } from '@/modules/ontrack/utils/dateUtils';
 import { groupItemsForListView } from '@/modules/ontrack/utils/listUtils';
 import { AppText, Button, EmptyState } from '@/shared/ui';
@@ -12,6 +16,7 @@ import { AppText, Button, EmptyState } from '@/shared/ui';
 export interface ListViewProps {
   items: readonly OnTrackItem[];
   typesById: ReadonlyMap<string, OnTrackType>;
+  subscriptionsById?: ReadonlyMap<string, OnTrackCalendarSubscription>;
   todayIso: string;
   onToggleComplete: (item: OnTrackItem) => void;
   onSelectItem: (item: OnTrackItem) => void;
@@ -25,6 +30,7 @@ export interface ListViewProps {
 export function ListView({
   items,
   typesById,
+  subscriptionsById,
   todayIso,
   onToggleComplete,
   onSelectItem,
@@ -79,6 +85,11 @@ export function ListView({
                     key={item.id}
                     item={item}
                     type={item.type_id ? typesById.get(item.type_id) : undefined}
+                    subscriptionName={
+                      item.subscription_id
+                        ? subscriptionsById?.get(item.subscription_id)?.name
+                        : undefined
+                    }
                     todayIso={todayIso}
                     isOverdue
                     onToggleComplete={onToggleComplete}
@@ -107,6 +118,11 @@ export function ListView({
                     key={item.id}
                     item={item}
                     type={item.type_id ? typesById.get(item.type_id) : undefined}
+                    subscriptionName={
+                      item.subscription_id
+                        ? subscriptionsById?.get(item.subscription_id)?.name
+                        : undefined
+                    }
                     todayIso={todayIso}
                     onToggleComplete={onToggleComplete}
                     onPress={onSelectItem}

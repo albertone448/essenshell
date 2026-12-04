@@ -16,6 +16,11 @@ import {
   renderOnTrackDailyEmail,
 } from '@/modules/ontrack/utils/dailyEmailUtils';
 import { formatTime12hEs, getTodayIsoInTimezone } from '@/modules/ontrack/utils/dateUtils';
+import {
+  normalizeAndValidateFeedUrl,
+  parseIcsEvents,
+  planSubscriptionReconciliation,
+} from '@/modules/ontrack/utils/icsUtils';
 import { groupItemsForListView } from '@/modules/ontrack/utils/listUtils';
 import {
   buildWeeklyRRule,
@@ -34,6 +39,8 @@ function makeItem(overrides: Partial<OnTrackItem>): OnTrackItem {
     id: 'item-1',
     user_id: 'user-1',
     series_id: null,
+    subscription_id: null,
+    external_uid: null,
     occurrence_date: null,
     kind: 'task',
     title: 'Elemento de prueba',
@@ -710,5 +717,184 @@ describe('dailyEmailUtils', () => {
     expect(rendered.textContent).toContain(
       'De momento no hay nada programado para hoy. Estás al día.',
     );
+  });
+});
+
+describe('icsUtils', () => {
+  it('normalizes webcal:// to https:// and rejects non-https or local/private SSRF hosts', () => {
+    expect(
+      normalizeAndValidateFeedUrl('webcal://pub.fotmob.com/prod/pub/api/v2/calendar/8634.ics'),
+    ).toEqual({
+      url: 'https://pub.fotmob.com/prod/pub/api/v2/calendar/8634.ics',
+      error: null,
+    });
+    expect(normalizeAndValidateFeedUrl('https://example.com/calendar.ics')).toEqual({
+      url: 'https://example.com/calendar.ics',
+      error: null,
+    });
+
+    expect(normalizeAndValidateFeedUrl('http://example.com/calendar.ics').url).toBeNull();
+    expect(normalizeAndValidateFeedUrl('https://localhost/feed.ics').url).toBeNull();
+    expect(normalizeAndValidateFeedUrl('https://127.0.0.1/feed.ics').url).toBeNull();
+    expect(normalizeAndValidateFeedUrl('https://192.168.1.10/feed.ics').url).toBeNull();
+    expect(normalizeAndValidateFeedUrl('https://10.0.0.5/feed.ics').url).toBeNull();
+  });
+
+  it('parses FotMob-style .ics with UTC conversion, folded lines, URL, VALUE=DATE, CANCELLED, and ignores nested VALARM blocks', () => {
+    const sampleIcs = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//FOTMOB//FOTMOB 1.0//EN',
+      'BEGIN:VEVENT',
+      'UID:5868154-8634@fotmob.com',
+      'DTSTART:20261205T200000Z',
+      'SUMMARY:⚽️ Barcelona - Celta Vigo',
+      'LOCATION:Estadi Olímpic Lluís Companys\\, ',
+      ' Barcelona',
+      'DESCRIPTION:LaLiga\\nPartido de jornada 16',
+      'URL:https://www.fotmob.com/match/5868154',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'TRIGGER:-PT15M',
+      'SUMMARY:VALARM SHOULD BE IGNORED',
+      'DESCRIPTION:VALARM DESCRIPTION SHOULD BE IGNORED',
+      'END:VALARM',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:holiday-2026-12-25@cal',
+      'DTSTART;VALUE=DATE:20261225',
+      'SUMMARY:Navidad',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:cancelled-match@fotmob.com',
+      'DTSTART:20261210T180000Z',
+      'SUMMARY:Partido cancelado',
+      'STATUS:CANCELLED',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const parsed = parseIcsEvents(sampleIcs, 'America/Costa_Rica', '2026-12-04', '2027-03-04');
+
+    expect(parsed).toHaveLength(3);
+
+    const match = parsed.find((e) => e.externalUid === '5868154-8634@fotmob.com');
+    expect(match).toBeDefined();
+    // 2026-12-05T20:00:00Z in America/Costa_Rica (UTC-6) => 2026-12-05 14:00
+    expect(match?.dueDate).toBe('2026-12-05');
+    expect(match?.dueTime).toBe('14:00');
+    expect(match?.title).toBe('⚽️ Barcelona - Celta Vigo');
+    expect(match?.cancelled).toBe(false);
+    expect(match?.notes).toContain('Estadi Olímpic Lluís Companys, Barcelona');
+    expect(match?.notes).toContain('LaLiga\nPartido de jornada 16');
+    expect(match?.notes).toContain('https://www.fotmob.com/match/5868154');
+    // VALARM fields must never overwrite VEVENT fields
+    expect(match?.title).not.toContain('VALARM');
+    expect(match?.notes).not.toContain('VALARM');
+
+    const holiday = parsed.find((e) => e.externalUid === 'holiday-2026-12-25@cal');
+    expect(holiday).toEqual({
+      externalUid: 'holiday-2026-12-25@cal',
+      title: 'Navidad',
+      dueDate: '2026-12-25',
+      dueTime: null,
+      notes: null,
+      cancelled: false,
+    });
+
+    const cancelled = parsed.find((e) => e.externalUid === 'cancelled-match@fotmob.com');
+    expect(cancelled?.cancelled).toBe(true);
+  });
+
+  it('reconciles future events by UID (insert/update/delete) without modifying past history', () => {
+    const existing = [
+      // Past event not present in future feed window: must NEVER be deleted or updated
+      {
+        id: 'past-1',
+        external_uid: 'match-past@fotmob.com',
+        title: 'Barcelona - Atlético (2-1)',
+        due_date: '2026-12-01',
+        due_time: '14:00:00',
+        notes: 'LaLiga',
+        type_id: 't-sports',
+      },
+      // Future event unchanged
+      {
+        id: 'same-1',
+        external_uid: 'match-same@fotmob.com',
+        title: 'Barcelona - Celta',
+        due_date: '2026-12-05',
+        due_time: '14:00:00',
+        notes: 'LaLiga',
+        type_id: 't-sports',
+      },
+      // Future event rescheduled in feed
+      {
+        id: 'moved-1',
+        external_uid: 'match-moved@fotmob.com',
+        title: 'Barcelona - City',
+        due_date: '2026-12-10',
+        due_time: '14:00:00',
+        notes: 'UCL',
+        type_id: 't-sports',
+      },
+      // Future event removed/cancelled in feed
+      {
+        id: 'removed-1',
+        external_uid: 'match-cancelled@fotmob.com',
+        title: 'Amistoso',
+        due_date: '2026-12-15',
+        due_time: '12:00:00',
+        notes: null,
+        type_id: 't-sports',
+      },
+    ];
+
+    const parsedEvents = [
+      {
+        externalUid: 'match-same@fotmob.com',
+        title: 'Barcelona - Celta',
+        dueDate: '2026-12-05',
+        dueTime: '14:00',
+        notes: 'LaLiga',
+        cancelled: false,
+      },
+      {
+        externalUid: 'match-moved@fotmob.com',
+        title: 'Barcelona - City',
+        dueDate: '2026-12-11',
+        dueTime: '15:00',
+        notes: 'UCL',
+        cancelled: false,
+      },
+      {
+        externalUid: 'match-cancelled@fotmob.com',
+        title: 'Amistoso',
+        dueDate: '2026-12-15',
+        dueTime: '12:00',
+        notes: null,
+        cancelled: true,
+      },
+      {
+        externalUid: 'match-new@fotmob.com',
+        title: 'Barcelona - Sevilla',
+        dueDate: '2026-12-20',
+        dueTime: '13:00',
+        notes: 'LaLiga',
+        cancelled: false,
+      },
+    ];
+
+    const plan = planSubscriptionReconciliation({
+      existingItems: existing,
+      parsedEvents,
+      todayIso: '2026-12-04',
+      subscriptionTypeId: 't-sports',
+    });
+
+    expect(plan.toInsert.map((e) => e.externalUid)).toEqual(['match-new@fotmob.com']);
+    expect(plan.toUpdate.map((u) => u.existingId)).toEqual(['moved-1']);
+    expect(plan.toDeleteIds).toEqual(['removed-1']);
+    expect(plan.unchangedCount).toBe(1);
   });
 });

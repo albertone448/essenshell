@@ -1,4 +1,13 @@
-import { Calendar, CheckSquare, MoreHorizontal, Plus, Repeat, Tag, X } from 'lucide-react-native';
+import {
+  Calendar,
+  CalendarSync,
+  CheckSquare,
+  MoreHorizontal,
+  Plus,
+  Repeat,
+  Tag,
+  X,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -8,6 +17,7 @@ import { ItemDetailSheet } from '@/modules/ontrack/components/ItemDetailSheet';
 import { ItemFormModal, type ItemFormValues } from '@/modules/ontrack/components/ItemFormModal';
 import { ListView } from '@/modules/ontrack/components/ListView';
 import { RecurringManagerModal } from '@/modules/ontrack/components/RecurringManagerModal';
+import { SubscriptionsManagerModal } from '@/modules/ontrack/components/SubscriptionsManagerModal';
 import { TypesManagerModal } from '@/modules/ontrack/components/TypesManagerModal';
 import { useOnTrackData } from '@/modules/ontrack/hooks/useOnTrackData';
 import {
@@ -43,6 +53,7 @@ export function OnTrackScreen() {
   const [formState, setFormState] = useState<FormModalState>({ open: false });
   const [recurringOpen, setRecurringOpen] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
+  const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const handleToggleComplete = async (item: OnTrackItem) => {
@@ -118,7 +129,7 @@ export function OnTrackScreen() {
         {isCompactMobile ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Opciones de OnTrack (Recurrentes y Tipos)"
+            accessibilityLabel="Opciones de OnTrack (Recurrentes, Tipos y Calendarios)"
             accessibilityState={{ expanded: mobileMenuOpen }}
             onPress={() => setMobileMenuOpen((prev) => !prev)}
             style={[
@@ -148,6 +159,12 @@ export function OnTrackScreen() {
               icon={<Tag size={tokens.icon.size.sm} color={colors['text-primary']} />}
               onPress={() => setTypesOpen(true)}
             />
+            <Button
+              label="Calendarios"
+              variant="secondary"
+              icon={<CalendarSync size={tokens.icon.size.sm} color={colors['text-primary']} />}
+              onPress={() => setSubscriptionsOpen(true)}
+            />
           </View>
         )}
       </View>
@@ -176,6 +193,18 @@ export function OnTrackScreen() {
           >
             <Tag size={tokens.icon.size.sm} color={colors['brand-text']} />
             <AppText variant="label">Tipos</AppText>
+          </Pressable>
+          <View style={[styles.menuDivider, { backgroundColor: colors['border-subtle'] }]} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setMobileMenuOpen(false);
+              setSubscriptionsOpen(true);
+            }}
+            style={styles.mobileMenuItem}
+          >
+            <CalendarSync size={tokens.icon.size.sm} color={colors['brand-text']} />
+            <AppText variant="label">Calendarios</AppText>
           </Pressable>
         </SurfaceCard>
       ) : null}
@@ -278,6 +307,7 @@ export function OnTrackScreen() {
         <ListView
           items={data.items}
           typesById={data.typesById}
+          subscriptionsById={data.subscriptionsById}
           todayIso={data.todayIso}
           onToggleComplete={(item) => void handleToggleComplete(item)}
           onSelectItem={setSelectedItem}
@@ -287,6 +317,7 @@ export function OnTrackScreen() {
         <CalendarView
           items={data.items}
           typesById={data.typesById}
+          subscriptionsById={data.subscriptionsById}
           todayIso={data.todayIso}
           onToggleComplete={(item) => void handleToggleComplete(item)}
           onSelectItem={setSelectedItem}
@@ -297,6 +328,11 @@ export function OnTrackScreen() {
       <ItemDetailSheet
         item={selectedItem}
         type={selectedItem?.type_id ? data.typesById.get(selectedItem.type_id) : undefined}
+        subscriptionName={
+          selectedItem?.subscription_id
+            ? data.subscriptionsById.get(selectedItem.subscription_id)?.name
+            : undefined
+        }
         todayIso={data.todayIso}
         defaultAlertTime={data.defaultAlertTime}
         onClose={() => setSelectedItem(null)}
@@ -362,6 +398,20 @@ export function OnTrackScreen() {
         onUpdateType={data.updateType}
         onArchiveType={data.archiveType}
         onRestoreType={data.restoreType}
+      />
+
+      {/* External calendar subscriptions (.ics / webcal://) manager */}
+      <SubscriptionsManagerModal
+        visible={subscriptionsOpen}
+        subscriptions={data.subscriptions}
+        activeTypes={data.activeTypes}
+        typesById={data.typesById}
+        defaultAlertTime={data.defaultAlertTime}
+        onClose={() => setSubscriptionsOpen(false)}
+        onSaveSubscription={data.saveSubscription}
+        onToggleSubscription={data.toggleSubscription}
+        onSyncSubscription={data.syncSubscription}
+        onDeleteSubscription={data.deleteSubscription}
       />
 
       {/* Tap-away dismiss when speed-dial is open */}
