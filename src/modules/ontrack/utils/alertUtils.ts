@@ -1,4 +1,4 @@
-import { type OnTrackAlertConfig } from '@/modules/ontrack/types';
+import { type OnTrackAlertConfig, type OnTrackAlertUnit } from '@/modules/ontrack/types';
 import {
   addDaysToIsoDate,
   formatTime12hEs,
@@ -7,6 +7,37 @@ import {
 } from '@/modules/ontrack/utils/dateUtils';
 
 export const DEFAULT_ALERT_TIME = '07:00';
+
+export const CUSTOM_ALERT_BOUNDS: Record<OnTrackAlertUnit, { min: number; max: number }> = {
+  minutes: { min: 1, max: 59 },
+  hours: { min: 1, max: 23 },
+  days: { min: 1, max: 99 },
+};
+
+/** Clamps a custom alert quantity to the valid integer range for the given unit. */
+export function clampCustomAlertValue(value: number, unit: OnTrackAlertUnit): number {
+  const { min, max } = CUSTOM_ALERT_BOUNDS[unit];
+  const rounded = Math.round(value);
+  if (!Number.isFinite(rounded)) {
+    return min;
+  }
+  return Math.min(max, Math.max(min, rounded));
+}
+
+/**
+ * Appends an alert config only if no active alert already shares the same (unit, value) pair,
+ * preventing duplicates across presets and custom alerts.
+ */
+export function addUniqueAlert(
+  alerts: readonly OnTrackAlertConfig[],
+  next: OnTrackAlertConfig,
+): OnTrackAlertConfig[] {
+  const exists = alerts.some((a) => a.unit === next.unit && a.value === next.value);
+  if (exists) {
+    return [...alerts];
+  }
+  return [...alerts, next];
+}
 
 /**
  * Converts a civil date + local HH:mm in an IANA timezone into an exact UTC Date.

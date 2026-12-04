@@ -1,5 +1,7 @@
 import { type OnTrackItem, type OnTrackType } from '@/modules/ontrack/types';
 import {
+  addUniqueAlert,
+  clampCustomAlertValue,
   computeAlertFireAt,
   formatAlertConfigEs,
   sanitizeAlertsForDueTime,
@@ -157,6 +159,90 @@ describe('alertUtils & dateUtils', () => {
     ]);
 
     expect(sanitizeAlertsForDueTime(mixedAlerts, '15:30')).toEqual(mixedAlerts);
+  });
+
+  it('computes, formats, clamps, deduplicates, and sanitizes custom relative alerts', () => {
+    // 45 min before 15:30 UTC-6 => 14:45 UTC-6 == 20:45Z
+    expect(
+      computeAlertFireAt({
+        dueDate: '2026-12-10',
+        dueTime: '15:30',
+        alert: { unit: 'minutes', value: 45, at_time: null },
+        timezone: 'America/Costa_Rica',
+        defaultAlertTime: '07:00',
+      }).toISOString(),
+    ).toBe('2026-12-10T20:45:00.000Z');
+
+    // 4 hours before 18:00 UTC-6 => 14:00 UTC-6 == 20:00Z
+    expect(
+      computeAlertFireAt({
+        dueDate: '2026-12-10',
+        dueTime: '18:00',
+        alert: { unit: 'hours', value: 4, at_time: null },
+        timezone: 'America/Costa_Rica',
+        defaultAlertTime: '07:00',
+      }).toISOString(),
+    ).toBe('2026-12-10T20:00:00.000Z');
+
+    // 5 days before 2026-12-10 at standard 07:00 UTC-6 => 2026-12-05T13:00:00.000Z
+    expect(
+      computeAlertFireAt({
+        dueDate: '2026-12-10',
+        dueTime: null,
+        alert: { unit: 'days', value: 5, at_time: null },
+        timezone: 'America/Costa_Rica',
+        defaultAlertTime: '07:00',
+      }).toISOString(),
+    ).toBe('2026-12-05T13:00:00.000Z');
+
+    // 5 days before 2026-12-10 at custom 14:00 UTC-6 => 2026-12-05T20:00:00.000Z
+    expect(
+      computeAlertFireAt({
+        dueDate: '2026-12-10',
+        dueTime: null,
+        alert: { unit: 'days', value: 5, at_time: '14:00' },
+        timezone: 'America/Costa_Rica',
+        defaultAlertTime: '07:00',
+      }).toISOString(),
+    ).toBe('2026-12-05T20:00:00.000Z');
+
+    // Singular/plural Spanish formatting
+    expect(formatAlertConfigEs({ unit: 'minutes', value: 1, at_time: null })).toBe('1 min antes');
+    expect(formatAlertConfigEs({ unit: 'minutes', value: 45, at_time: null })).toBe('45 min antes');
+    expect(formatAlertConfigEs({ unit: 'hours', value: 1, at_time: null })).toBe('1 hora antes');
+    expect(formatAlertConfigEs({ unit: 'hours', value: 4, at_time: null })).toBe('4 horas antes');
+    expect(formatAlertConfigEs({ unit: 'days', value: 5, at_time: null }, '07:00')).toBe(
+      '5 días antes · 7:00 a. m.',
+    );
+    expect(formatAlertConfigEs({ unit: 'days', value: 5, at_time: '14:00' }, '07:00')).toBe(
+      '5 días antes · 2:00 p. m.',
+    );
+
+    // Clamping by unit (minutes 1..59, hours 1..23, days 1..99)
+    expect(clampCustomAlertValue(0, 'minutes')).toBe(1);
+    expect(clampCustomAlertValue(75, 'minutes')).toBe(59);
+    expect(clampCustomAlertValue(45, 'hours')).toBe(23);
+    expect(clampCustomAlertValue(20, 'minutes')).toBe(20);
+    expect(clampCustomAlertValue(120, 'days')).toBe(99);
+    expect(clampCustomAlertValue(-3, 'days')).toBe(1);
+
+    // Deduplication across presets and custom alerts (even when existing day alert has custom at_time)
+    const existing = [
+      { unit: 'days' as const, value: 3, at_time: '14:00' },
+      { unit: 'hours' as const, value: 4, at_time: null },
+    ];
+    expect(addUniqueAlert(existing, { unit: 'days', value: 3, at_time: null })).toEqual(existing);
+    expect(addUniqueAlert(existing, { unit: 'days', value: 5, at_time: null })).toHaveLength(3);
+
+    // Sanitization drops custom minutes/hours alerts when dueTime is null
+    const customMixed = [
+      { unit: 'minutes' as const, value: 45, at_time: null },
+      { unit: 'hours' as const, value: 4, at_time: null },
+      { unit: 'days' as const, value: 5, at_time: '14:00' },
+    ];
+    expect(sanitizeAlertsForDueTime(customMixed, null)).toEqual([
+      { unit: 'days', value: 5, at_time: '14:00' },
+    ]);
   });
 
   it('resolves today civil date in Costa Rica timezone', () => {

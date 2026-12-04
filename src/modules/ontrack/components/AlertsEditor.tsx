@@ -1,10 +1,16 @@
 import { Clock, Plus, X } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
-import { type OnTrackAlertConfig } from '@/modules/ontrack/types';
-import { DEFAULT_ALERT_TIME, formatAlertConfigEs } from '@/modules/ontrack/utils/alertUtils';
+import { type OnTrackAlertConfig, type OnTrackAlertUnit } from '@/modules/ontrack/types';
+import {
+  addUniqueAlert,
+  clampCustomAlertValue,
+  CUSTOM_ALERT_BOUNDS,
+  DEFAULT_ALERT_TIME,
+  formatAlertConfigEs,
+} from '@/modules/ontrack/utils/alertUtils';
 import { formatTime12hEs } from '@/modules/ontrack/utils/dateUtils';
 import { AppText, Button, TimePickerField } from '@/shared/ui';
 
@@ -19,6 +25,12 @@ const TIME_ALERT_PRESETS: readonly { label: string; config: OnTrackAlertConfig }
   { label: '1 hora antes', config: { unit: 'hours', value: 1, at_time: null } },
   { label: '30 min antes', config: { unit: 'minutes', value: 30, at_time: null } },
   { label: '15 min antes', config: { unit: 'minutes', value: 15, at_time: null } },
+];
+
+const ALL_UNITS: readonly { unit: OnTrackAlertUnit; label: string }[] = [
+  { unit: 'minutes', label: 'Min' },
+  { unit: 'hours', label: 'Horas' },
+  { unit: 'days', label: 'Días' },
 ];
 
 export interface AlertsEditorProps {
@@ -37,7 +49,8 @@ function getDayOffsetLabel(value: number): string {
 
 /**
  * Shared editor for relative Telegram alerts:
- * - Restricts hour/minute presets to items/types that have a fixed due_time.
+ * - Quick one-tap presets + inline visual "+ Personalizado" picker (1–59 min, 1–23 h, 1–99 days).
+ * - Restricts hour/minute alerts to items/types with a fixed due_time.
  * - Allows optional per-alert time override (at_time) on day-based alerts while defaulting to standard time.
  */
 export function AlertsEditor({
@@ -49,22 +62,59 @@ export function AlertsEditor({
 }: AlertsEditorProps) {
   const { colors } = useTheme();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customUnit, setCustomUnit] = useState<OnTrackAlertUnit>('days');
+  const [customValue, setCustomValue] = useState<number>(2);
   const [editingTimeIndex, setEditingTimeIndex] = useState<number | null>(null);
 
   const availablePresets = hasFixedTime
     ? [...DAY_ALERT_PRESETS, ...TIME_ALERT_PRESETS]
     : DAY_ALERT_PRESETS;
 
+  // Enforce days-only whenever fixed time is absent without mutating state in an effect.
+  const effectiveCustomUnit: OnTrackAlertUnit = hasFixedTime ? customUnit : 'days';
+  const effectiveCustomValue = clampCustomAlertValue(customValue, effectiveCustomUnit);
+
+  const quantityOptions = useMemo(() => {
+    const { min, max } = CUSTOM_ALERT_BOUNDS[effectiveCustomUnit];
+    return Array.from({ length: max - min + 1 }, (_, idx) => min + idx);
+  }, [effectiveCustomUnit]);
+
   const standardTimeLabel = formatTime12hEs(defaultAlertTime || DEFAULT_ALERT_TIME) ?? '7:00 a. m.';
 
   const handleAdd = (config: OnTrackAlertConfig) => {
-    const duplicate = alerts.some(
-      (a) => a.unit === config.unit && a.value === config.value && a.at_time === config.at_time,
-    );
-    if (!duplicate) {
-      onChange([...alerts, config]);
-    }
+    onChange(addUniqueAlert(alerts, config));
+    setCustomOpen(false);
     setPickerOpen(false);
+  };
+
+  const handleOpenCustom = () => {
+    setCustomOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        const defaultUnit: OnTrackAlertUnit = hasFixedTime ? effectiveCustomUnit : 'days';
+        setCustomUnit(defaultUnit);
+        setCustomValue(clampCustomAlertValue(effectiveCustomValue, defaultUnit));
+      }
+      return next;
+    });
+  };
+
+  const handleSelectCustomUnit = (nextUnit: OnTrackAlertUnit) => {
+    if (!hasFixedTime && nextUnit !== 'days') {
+      return;
+    }
+    setCustomUnit(nextUnit);
+    setCustomValue((prev) => clampCustomAlertValue(prev, nextUnit));
+  };
+
+  const handleConfirmCustom = () => {
+    const clamped = clampCustomAlertValue(effectiveCustomValue, effectiveCustomUnit);
+    handleAdd({
+      unit: effectiveCustomUnit,
+      value: clamped,
+      at_time: null,
+    });
   };
 
   const handleRemove = (index: number) => {
@@ -80,6 +130,11 @@ export function AlertsEditor({
     onChange(alerts.map((alert, i) => (i === index ? { ...alert, at_time: nextTime } : alert)));
   };
 
+  const previewLabel = formatAlertConfigEs(
+    { unit: effectiveCustomUnit, value: effectiveCustomValue, at_time: null },
+    defaultAlertTime,
+  );
+
   return (
     <View style={styles.section}>
       <View style={styles.headerRow}>
@@ -88,7 +143,15 @@ export function AlertsEditor({
           label="Aviso"
           variant="secondary"
           icon={<Plus size={14} color={colors['text-primary']} />}
-          onPress={() => setPickerOpen((prev) => !prev)}
+          onPress={() => {
+            setPickerOpen((prev) => {
+              const next = !prev;
+              if (!next) {
+                setCustomOpen(false);
+              }
+              return next;
+            });
+          }}
         />
       </View>
 
@@ -199,15 +262,141 @@ export function AlertsEditor({
       )}
 
       {pickerOpen ? (
-        <View style={styles.presetRow}>
-          {availablePresets.map((preset) => (
+        <View style={styles.pickerContainer}>
+          <View style={styles.presetRow}>
+            {availablePresets.map((preset) => (
+              <Button
+                key={preset.label}
+                label={preset.label}
+                variant="secondary"
+                onPress={() => handleAdd(preset.config)}
+              />
+            ))}
             <Button
-              key={preset.label}
-              label={preset.label}
-              variant="secondary"
-              onPress={() => handleAdd(preset.config)}
+              label="+ Personalizado"
+              variant={customOpen ? 'primary' : 'secondary'}
+              onPress={handleOpenCustom}
             />
-          ))}
+          </View>
+
+          {customOpen ? (
+            <View
+              style={[
+                styles.customPanel,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors['border-subtle'],
+                },
+              ]}
+            >
+              <View style={styles.customHeaderRow}>
+                <AppText variant="label">Aviso personalizado</AppText>
+                <AppText variant="caption" tone="brand">
+                  {previewLabel}
+                </AppText>
+              </View>
+
+              <View style={styles.customColumns}>
+                {/* Column 1: Quantity visual scrollable wheel (1..max) */}
+                <View style={styles.quantityColumn}>
+                  <AppText variant="caption" tone="tertiary" style={styles.colHeader}>
+                    CANTIDAD (1–{CUSTOM_ALERT_BOUNDS[effectiveCustomUnit].max})
+                  </AppText>
+                  <ScrollView
+                    style={[
+                      styles.wheelList,
+                      {
+                        backgroundColor: colors['surface-sunken'],
+                        borderColor: colors['border-subtle'],
+                      },
+                    ]}
+                    nestedScrollEnabled
+                    showsVerticalScrollIndicator={Platform.OS === 'web'}
+                  >
+                    {quantityOptions.map((qty) => {
+                      const selected = effectiveCustomValue === qty;
+                      return (
+                        <Pressable
+                          key={qty}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={`Cantidad ${qty}`}
+                          onPress={() => setCustomValue(qty)}
+                          style={[
+                            styles.wheelOption,
+                            { backgroundColor: selected ? colors.brand : 'transparent' },
+                            Platform.OS === 'web' ? { cursor: 'pointer' } : undefined,
+                          ]}
+                        >
+                          <AppText
+                            variant={selected ? 'body-strong' : 'body-sm'}
+                            tone={selected ? 'onBrand' : 'primary'}
+                          >
+                            {qty}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+
+                {/* Column 2: Unit selector (Min, Horas, Días) */}
+                <View style={styles.unitColumn}>
+                  <AppText variant="caption" tone="tertiary" style={styles.colHeader}>
+                    UNIDAD
+                  </AppText>
+                  <View style={styles.unitButtons}>
+                    {ALL_UNITS.map(({ unit, label: unitLabel }) => {
+                      const disabled = !hasFixedTime && unit !== 'days';
+                      const selected = effectiveCustomUnit === unit;
+                      return (
+                        <Pressable
+                          key={unit}
+                          disabled={disabled}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected, disabled }}
+                          onPress={() => handleSelectCustomUnit(unit)}
+                          style={[
+                            styles.unitOption,
+                            {
+                              backgroundColor: selected
+                                ? colors.brand
+                                : disabled
+                                  ? colors['surface-sunken']
+                                  : colors['surface-sunken'],
+                              borderColor: selected ? colors.brand : colors['border-subtle'],
+                              opacity: disabled ? 0.4 : 1,
+                            },
+                            Platform.OS === 'web'
+                              ? { cursor: disabled ? 'not-allowed' : 'pointer' }
+                              : undefined,
+                          ]}
+                        >
+                          <AppText
+                            variant={selected ? 'label' : 'body-sm'}
+                            tone={selected ? 'onBrand' : disabled ? 'tertiary' : 'primary'}
+                          >
+                            {unitLabel}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+
+              {!hasFixedTime ? (
+                <AppText variant="caption" tone="tertiary">
+                  Define una hora fija para habilitar avisos en minutos u horas.
+                </AppText>
+              ) : null}
+
+              <View style={styles.customActions}>
+                <Button label="Cancelar" variant="secondary" onPress={() => setCustomOpen(false)} />
+                <Button label="Añadir" variant="primary" onPress={handleConfirmCustom} />
+              </View>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -274,9 +463,69 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: tokens.space['2'],
   },
+  pickerContainer: {
+    gap: tokens.space['2'],
+  },
   presetRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    gap: tokens.space['2'],
+  },
+  customPanel: {
+    borderWidth: tokens.border.hairline,
+    borderRadius: tokens.radius.md,
+    padding: tokens.space['3'],
+    gap: tokens.space['3'],
+  },
+  customHeaderRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.space['2'],
+  },
+  customColumns: {
+    flexDirection: 'row',
+    gap: tokens.space['3'],
+    alignItems: 'stretch',
+  },
+  quantityColumn: {
+    flex: 1,
+    gap: tokens.space['1'],
+  },
+  unitColumn: {
+    flex: 1,
+    gap: tokens.space['1'],
+  },
+  colHeader: {
+    textAlign: 'center',
+  },
+  wheelList: {
+    maxHeight: 164,
+    borderWidth: tokens.border.hairline,
+    borderRadius: tokens.radius.sm,
+  },
+  wheelOption: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: tokens.radius.sm,
+  },
+  unitButtons: {
+    gap: tokens.space['2'],
+  },
+  unitOption: {
+    minHeight: 44,
+    borderWidth: tokens.border.hairline,
+    borderRadius: tokens.radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: tokens.space['2'],
+  },
+  customActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
     gap: tokens.space['2'],
   },
 });
