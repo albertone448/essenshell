@@ -3,6 +3,7 @@ export interface ProfileRow {
   username: string | null;
   display_name: string | null;
   timezone: string;
+  birth_date: string | null;
   default_alert_time: string;
   notifications_enabled: boolean;
   onboarding_completed_at: string | null;

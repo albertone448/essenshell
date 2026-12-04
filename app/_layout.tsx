@@ -8,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/core/auth';
 import { AppShell } from '@/core/navigation';
 import { ModulesProvider, useModules } from '@/core/settings';
-import { ThemeProvider, useTheme } from '@/core/theme';
+import { SeasonalProvider, ThemeProvider, useTheme } from '@/core/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -101,9 +101,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AuthProvider>
-          <ModulesProvider>
-            <RootNavigator fontsReady={fontsReady} />
-          </ModulesProvider>
+          <SeasonalProvider>
+            <ModulesProvider>
+              <RootNavigator fontsReady={fontsReady} />
+            </ModulesProvider>
+          </SeasonalProvider>
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>

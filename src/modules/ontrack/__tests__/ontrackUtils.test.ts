@@ -284,7 +284,8 @@ describe('listUtils', () => {
     const grouped = groupItemsForListView(seriesItems, '2026-12-01', { showAllUpcoming: true });
     expect(grouped.overdue.map((i) => i.id)).toEqual(['weekly-overdue']);
     expect(grouped.today.map((i) => i.id)).toEqual(['weekly-today']);
-    expect(grouped.upcomingDays.flatMap((g) => g.items.map((i) => i.id))).toEqual(['daily-1']);
+    // Daily future occurrences (due_date > todayIso) are hidden from Próximos and beyondUpcoming
+    expect(grouped.upcomingDays).toEqual([]);
     expect(grouped.beyondUpcomingCount).toBe(0);
 
     // Completing weekly-today reveals only weekly-thu as the next pending occurrence
@@ -298,10 +299,62 @@ describe('listUtils', () => {
     });
     expect(groupedAfter.today).toEqual([]);
     expect(groupedAfter.upcomingDays.flatMap((g) => g.items.map((i) => i.id))).toEqual([
-      'daily-1',
       'weekly-thu',
     ]);
     expect(groupedAfter.finished.map((i) => i.id)).toEqual(['weekly-today']);
+  });
+
+  it('shows daily tasks in Hoy while pending, and hides tomorrow occurrence once completed or omitted', () => {
+    const dailyItems: OnTrackItem[] = [
+      makeItem({
+        id: 'daily-today',
+        series_id: 'series-daily',
+        due_date: '2026-12-01',
+        is_daily: true,
+        cadence: 'routine',
+        title: 'Tomar agua',
+      }),
+      makeItem({
+        id: 'daily-tomorrow',
+        series_id: 'series-daily',
+        due_date: '2026-12-02',
+        is_daily: true,
+        cadence: 'routine',
+        title: 'Tomar agua',
+      }),
+      makeItem({
+        id: 'daily-far',
+        series_id: 'series-daily',
+        due_date: '2026-12-20',
+        is_daily: true,
+        cadence: 'routine',
+        title: 'Tomar agua',
+      }),
+    ];
+
+    const pendingToday = groupItemsForListView(dailyItems, '2026-12-01');
+    expect(pendingToday.today.map((i) => i.id)).toEqual(['daily-today']);
+    expect(pendingToday.upcomingDays).toEqual([]);
+    expect(pendingToday.beyondUpcomingCount).toBe(0);
+
+    const completedToday = dailyItems.map((item) =>
+      item.id === 'daily-today'
+        ? { ...item, status: 'completed' as const, completed_at: '2026-12-01T15:00:00Z' }
+        : item,
+    );
+    const afterDone = groupItemsForListView(completedToday, '2026-12-01', {
+      showAllUpcoming: true,
+    });
+    expect(afterDone.today).toEqual([]);
+    expect(afterDone.upcomingDays).toEqual([]);
+    expect(afterDone.beyondUpcomingCount).toBe(0);
+    expect(afterDone.finished.map((i) => i.id)).toEqual(['daily-today']);
+
+    // Crossing midnight into 2026-12-02 brings daily-tomorrow into Hoy automatically
+    const nextDay = groupItemsForListView(completedToday, '2026-12-02');
+    expect(nextDay.today.map((i) => i.id)).toEqual(['daily-tomorrow']);
+    expect(nextDay.upcomingDays).toEqual([]);
+    expect(nextDay.beyondUpcomingCount).toBe(0);
   });
 });
 

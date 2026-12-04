@@ -18,6 +18,7 @@ import {
   isRouteActive,
   type NavigationMode,
 } from '@/core/navigation/navigationUtils';
+import { SeasonalChromeDecor } from '@/core/navigation/SeasonalChromeDecor';
 import { useModules } from '@/core/settings/ModulesProvider';
 import { tokens, useTheme } from '@/core/theme';
 import { type ModuleIconComponent } from '@/modules';
@@ -185,6 +186,7 @@ export function AppShell({ children }: PropsWithChildren) {
             },
           ]}
         >
+          <SeasonalChromeDecor surface="rail-top" />
           <View style={styles.railLogoSlot}>
             <BrandLogo variant="isotype" />
           </View>
@@ -222,6 +224,7 @@ export function AppShell({ children }: PropsWithChildren) {
               onPress={navigateSettings}
             />
           </View>
+          <SeasonalChromeDecor surface="rail-bottom" />
         </View>
 
         <View style={styles.contentArea}>{children}</View>
@@ -243,6 +246,7 @@ export function AppShell({ children }: PropsWithChildren) {
           },
         ]}
       >
+        <SeasonalChromeDecor surface="sidebar-top" />
         <View style={styles.sidebarLogoSlot}>
           <BrandLogo variant="horizontal" />
         </View>
@@ -287,6 +291,7 @@ export function AppShell({ children }: PropsWithChildren) {
         </ScrollView>
 
         <View style={[styles.sidebarFooter, { borderTopColor: colors['border-subtle'] }]}>
+          <SeasonalChromeDecor surface="sidebar-divider" />
           <NavItem
             mode="sidebar"
             label="Ajustes"
@@ -311,6 +316,7 @@ export function AppShell({ children }: PropsWithChildren) {
             </View>
           </View>
         </View>
+        <SeasonalChromeDecor surface="sidebar-bottom" />
       </View>
 
       <View style={styles.contentArea}>{children}</View>
@@ -352,6 +358,7 @@ const styles = StyleSheet.create({
     gap: tokens.space['0.5'],
   },
   rail: {
+    position: 'relative',
     borderRightWidth: tokens.border.hairline,
     alignItems: 'center',
     paddingHorizontal: tokens.space['2'],
@@ -380,6 +387,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sidebar: {
+    position: 'relative',
     borderRightWidth: tokens.border.hairline,
     paddingHorizontal: tokens.space['3'],
   },
@@ -412,6 +420,7 @@ const styles = StyleSheet.create({
     paddingVertical: tokens.space['2'],
   },
   sidebarFooter: {
+    position: 'relative',
     borderTopWidth: tokens.border.hairline,
     paddingTop: tokens.space['3'],
     gap: tokens.space['3'],

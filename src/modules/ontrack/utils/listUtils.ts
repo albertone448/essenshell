@@ -119,6 +119,11 @@ export function groupItemsForListView(
       continue;
     }
 
+    // Daily recurring items only appear on their own day (never in Próximos/beyondUpcoming).
+    if (item.is_daily && item.due_date > todayIso) {
+      continue;
+    }
+
     // Current or future pending items: keep only the nearest occurrence per series_id
     if (item.series_id) {
       const existing = earliestBySeries.get(item.series_id);

@@ -1,6 +1,6 @@
 # Essenshell: estado de la definición
 
-Última actualización: 2 de diciembre de 2026
+Última actualización: 3 de diciembre de 2026
 
 > **Convención de este documento:** Es la fuente única de verdad entre producto (Gemini Notebook) e implementación (Antigravity). Está organizado en bloques independientes: **Parte I (Núcleo y App General)** y un bloque auto-contenido por cada **Módulo**, cada uno con sus propias decisiones, pendientes, descartados y su propia **Bitácora**. Al agregar un módulo futuro o cerrar una etapa técnica, se actualiza únicamente su bloque correspondiente sin mezclar bitácoras.
 
@@ -14,14 +14,14 @@
 
 - Nombre: Essenshell (juego de palabras entre "essential" y "shell"). CONFIRMADO
 - Firma: Albertone (por ejemplo `com.albertone.essenshell`, "by Albertone"). CONFIRMADO
-- Identidad visual v1.1 (brand book de 32 páginas y paquete de recursos, 30/11/2026). PROPUESTO, pendiente de revisión de Alberto:
+- Identidad visual v1.2 (`docs/Essenshell_Brand_Book.pdf`, que incluye ecosistema modular y variantes estacionales): CONFIRMADO
   - Símbolo: monograma A+E **v2**, reconstruido en vector a partir del boceto original elegido (A con vértice ancho y redondeado; E con lomo paralelo a la pierna de la A y una sola ranura). Versión maestra y simplificada. El símbolo v2 está CONFIRMADO; reemplazó a la primera reconstrucción.
   - Color: verde bosque `#1F4A35` sobre marfil `#F6F2E9`, salvia como acento; tema claro y oscuro con contraste WCAG calculado.
   - Paleta categórica de 10 colores (fuerte y tenue) para categorías/tipos creados por el usuario en los módulos.
   - Tipografía: Manrope (OFL) para marca e interfaz.
   - Íconos de interfaz: Lucide.
   - Navegación: barra inferior (menos de 600 px), rail (600 a 1023 px), barra lateral (1024 px o más).
-  - v1.1 agrega los mockups de Inicio con tarjetas, selección de módulos en el primer inicio de sesión, gestión de módulos e Inicio vacío.
+  - Ambientación estacional automática en el Shell (`assets/brand/seasonal/*.svg`, `src/core/theme/seasonal.ts`, `BrandLogo.tsx`, `SeasonalChromeDecor.tsx`): isotipo dinámico `A+E` en `Sidebar`, `Rail`, encabezado móvil de `Inicio` y pantalla `Entrar` + ornamentos vectoriales sutiles (parte superior e inferior del `Sidebar`/`Rail` y detalle/saludo en `Inicio`) sin alterar la paleta base de Essenshell ni el ícono exterior del APK/PWA (`app.json`). Temporadas resueltas automáticamente según la fecha local del usuario (`profiles.timezone` y `profiles.birth_date` opcional `NULL` por defecto): **Año Nuevo** (1–6 ene), **Independencia CR** (10–20 sep), **Cumpleaños** (mes/día igual a `profiles.birth_date`), **Halloween** (25–31 oct) y **Navidad** (1–31 dic). CONFIRMADO
   - Tagline: "Tu espacio. Todo en uno." (alternativa sugerida: "Lo esencial, en su lugar."). PENDIENTE
 
 ## Plataformas y stack
@@ -117,6 +117,7 @@
 - 2026-12-01 · Notebook · Íconos personalizados por módulo: cada módulo admite 1 SVG monocromo propio (`24×24`, `currentColor`, sin fondo, peso ligero) con Lucide como respaldo · Reforzar identidad familiar de Essenshell sin frenar la creación rápida de módulos ni romper equilibrio visual · CONFIRMADO
 - 2026-12-01 · Notebook · Canales de notificación en MVP: solo Telegram para avisos de módulos (Gmail SMTP reservado solo para Auth/códigos); notificaciones por correo postergadas para después del MVP · Evitar construir UI y lógica de correo antes de validar puertos SMTP/Resend y mantener enfocado el MVP · CONFIRMADO
 - 2026-12-01 · Antigravity · Extensiones del Shell para módulos con avisos: añadidos `profiles.default_alert_time` (`07:00`), `profiles.notifications_enabled` y `user_modules.notifications_muted`; tarjeta colapsable **Avisos y horario** en Ajustes con selector visual de hora 12 h; contrato `ModuleDefinition.getHomeSummary` + íconos SVG propios (`20 px` navegación, `24 px` Inicio); webhook de Telegram actualizado con `allowed_updates: ["message", "callback_query"]`; cron en `cron-job.org` ajustado cada 2 minutos; retirados los módulos de ejemplo (`example`, `example-second`) · Soportar OnTrack y futuros módulos sin acoplar el núcleo · CONFIRMADO
+- 2026-12-03 · Antigravity · Identidad visual v1.2 y ambientación estacional automática en el Shell: reemplazado `docs/Essenshell_Brand_Book.pdf` por v1.2, importados los 5 SVGs estacionales en `assets/brand/seasonal/`, añadida columna `profiles.birth_date date null` (`20261204010000_add_profile_birth_date.sql`, 0 advertencias en advisors), implementado motor automático `seasonal.ts` + `SeasonalProvider` (Año Nuevo, Independencia CR, Cumpleaños, Halloween, Navidad), isotipo vectorial dinámico `BrandLogo.tsx` (manteniendo fijo el ícono exterior APK/PWA) y decoración geométrica sutil superior e inferior en `Sidebar`/`Rail` + encabezado de `Inicio` (`SeasonalChromeDecor.tsx`), más `LinkifiedText` compartido para enlaces clicables/copiables · Dar identidad viva y personalizada al shell sin perder sobriedad ni duplicar pantallas · CONFIRMADO
 
 ---
 
@@ -170,7 +171,7 @@
   3. **Próximos** (agrupado por día con horizonte de **7 días** y botón para expandir más adelante).
   4. **Sin fecha** (bloque fijo colapsable debajo de *Próximos*, solo para tareas sin día).
   5. **Finalizadas** (colapsada por defecto, ordenada de más reciente a más antigua, agrupando tareas **Hechas** y **Omitidas** con opción de revertir cualquiera de los dos estados).
-  - **Deduplicación de series recurrentes en `Lista`:** entre los elementos pendientes con `due_date >= hoy` que pertenecen a una serie (`series_id !== null`), `Lista` (incluyendo *Hoy*, *Próximos* y *Ver más adelante*) muestra únicamente la **próxima ocurrencia más cercana** por serie; al marcarla como hecha u omitida emerge automáticamente la siguiente. La vista **Calendario** sigue mostrando todas las ocurrencias del horizonte de 90 días. CONFIRMADO
+  - **Deduplicación de series recurrentes y regla de diarias en `Lista`:** entre los elementos pendientes con `due_date >= hoy` que pertenecen a una serie (`series_id !== null`), `Lista` (incluyendo *Hoy*, *Próximos* y *Ver más adelante*) muestra únicamente la **próxima ocurrencia más cercana** por serie (semanal, mensual o anual); al marcarla como hecha u omitida emerge automáticamente la siguiente. Para series **diarias (`FREQ=DAILY`)**, solo se muestra su ocurrencia pendiente cuando `due_date <= hoy` (ocultando ocurrencias futuras en *Próximos* y *Ver más adelante* hasta cruzar medianoche). La vista **Calendario** sigue mostrando todas las ocurrencias elegibles del horizonte de 90 días. CONFIRMADO
 - **Anatomía e interacción por fila (`ItemRow`):**
   - **Tarea:** *checkbox* táctil (`48×48 dp`) en color del Tipo (fuerte/tenue según puntual/rutina, o error si está atrasada). Tocarlo marca/desmarca.
   - **Evento:** barra vertical del color del Tipo (sin *checkbox*).
@@ -234,6 +235,7 @@
 - 2026-12-01 · Antigravity · Ajuste de avisos en OnTrack: restringidos avisos en `minutes`/`hours` solo a elementos y Tipos con hora fija (`AlertsEditor.tsx` + sanitización `sanitizeAlertsForDueTime` en `alertUtils.ts` y `ontrackRepository.ts`, sin tocar BD ni Edge Functions), y habilitada hora personalizada opcional (`at_time`) por aviso basado en `days` con opción para volver a hora estándar, cubierto con pruebas unitarias en Jest · Evitar avisos ambiguos en minutos/horas sobre elementos sin hora fija y dar control fino de horario por aviso individual · CONFIRMADO
 - 2026-12-01 · Notebook · Filtrado de visibilidad en `Calendario` de OnTrack: excluir `Tareas` de `Rutina` de todo el calendario, limitar los puntos de la vista previa `Mes` exclusivamente a elementos `Puntual`, y mostrar `Eventos` de `Rutina` junto a `Puntual` al abrir el detalle de un día o en `Semana` · Evitar que tareas repetitivas y eventos semanales saturen los puntos del mes y opaquen entregas, pagos o citas puntuales, conservando visibilidad de compromisos fijos al inspeccionar un día · CONFIRMADO
 - 2026-12-01 · Antigravity · Implementación del filtrado de visibilidad en `Calendario` de OnTrack (`calendarUtils.ts`, `CalendarView.tsx` y pruebas en `ontrackUtils.test.ts`): `isEligibleForCalendar` excluye `Tareas` de `Rutina` en todo `Calendario`, `buildMonthGrid` genera puntos/atrasadas solo desde elementos `Puntual`, y `getItemsForCalendarDate` muestra `Puntual` + `Eventos` de `Rutina` en detalle de día y `Semana` · Alineación completa con la decisión de producto y cobertura en Jest · CONFIRMADO
+- 2026-12-03 · Antigravity · Mejoras de uso en OnTrack: enlaces clicables y texto seleccionable en notas de detalle (`ItemDetailSheet.tsx` + `LinkifiedText`) y filtrado en `Lista` (`listUtils.ts` + pruebas Jest) para que las series diarias (`FREQ=DAILY`) oculten su ocurrencia futura (`due_date > hoy`) al completarse u omitirse hoy y reaparezcan automáticamente en `Hoy` al cruzar medianoche · Evitar ruido de tareas diarias de mañana en `Próximos` y permitir abrir/copiar enlaces directo desde notas · CONFIRMADO
 
 ---
 

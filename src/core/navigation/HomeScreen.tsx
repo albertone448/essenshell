@@ -3,8 +3,11 @@ import { ChevronRight, LayoutGrid, SlidersHorizontal } from 'lucide-react-native
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
+import { useAuth } from '@/core/auth';
+import { BrandLogo } from '@/core/navigation/BrandLogo';
+import { SeasonalChromeDecor } from '@/core/navigation/SeasonalChromeDecor';
 import { useModules } from '@/core/settings/ModulesProvider';
-import { tokens, useTheme } from '@/core/theme';
+import { getSeasonalHomeGreeting, tokens, useSeason, useTheme } from '@/core/theme';
 import { type ModuleHomeSummary } from '@/modules';
 import { AppText, Button, EmptyState, ScreenContainer, SurfaceCard } from '@/shared/ui';
 
@@ -13,6 +16,8 @@ export function HomeScreen() {
   const { width } = useWindowDimensions();
   const router = useRouter();
   const { colors } = useTheme();
+  const { season } = useSeason();
+  const { profile } = useAuth();
   const { activeModules } = useModules();
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -59,15 +64,22 @@ export function HomeScreen() {
   );
 
   const isTwoColumn = width >= tokens.breakpoint.medium;
+  const seasonalGreeting = getSeasonalHomeGreeting(season, profile?.display_name);
 
   return (
     <ScreenContainer edges={['top', 'left', 'right']}>
       <View style={styles.container}>
         <View style={styles.header}>
           <View style={styles.headerCopy}>
-            <AppText variant="title-1">Inicio</AppText>
+            <View style={styles.headerTitleRow}>
+              {!isTwoColumn ? <BrandLogo variant="isotype" monogramWidth={30} /> : null}
+              <AppText variant="title-1">Inicio</AppText>
+              <SeasonalChromeDecor surface="home-header" />
+            </View>
             <AppText variant="body-sm" tone="secondary">
-              Tus módulos activos, en el orden que elegiste.
+              {seasonalGreeting
+                ? `${seasonalGreeting} · Tus módulos activos, en el orden que elegiste.`
+                : 'Tus módulos activos, en el orden que elegiste.'}
             </AppText>
           </View>
 
@@ -236,6 +248,11 @@ const styles = StyleSheet.create({
   headerCopy: {
     gap: tokens.space['1'],
     flexShrink: 1,
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: tokens.space['2'],
   },
   grid: {
     flexDirection: 'row',
