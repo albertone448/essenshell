@@ -21,7 +21,11 @@ import {
   parseIcsEvents,
   planSubscriptionReconciliation,
 } from '@/modules/ontrack/utils/icsUtils';
-import { groupItemsForListView } from '@/modules/ontrack/utils/listUtils';
+import {
+  filterItemsByType,
+  groupItemsForListView,
+  UNTYPED_FILTER_ID,
+} from '@/modules/ontrack/utils/listUtils';
 import {
   buildWeeklyRRule,
   classifyCadence,
@@ -452,6 +456,28 @@ describe('listUtils', () => {
     expect(nextDay.today.map((i) => i.id)).toEqual(['daily-tomorrow']);
     expect(nextDay.upcomingDays).toEqual([]);
     expect(nextDay.beyondUpcomingCount).toBe(0);
+  });
+
+  it('filters items by one or multiple Type IDs including Sin tipo', () => {
+    const items: OnTrackItem[] = [
+      makeItem({ id: 'a', type_id: 't-pagos', title: 'Pagar luz' }),
+      makeItem({ id: 'b', type_id: 't-futbol', title: 'Barcelona vs Celta' }),
+      makeItem({ id: 'c', type_id: null, title: 'Sin categoría' }),
+    ];
+
+    // Empty selection returns original array reference unchanged
+    expect(filterItemsByType(items, [])).toBe(items);
+    // Single type
+    expect(filterItemsByType(items, ['t-futbol']).map((i) => i.id)).toEqual(['b']);
+    // Multiple types
+    expect(filterItemsByType(items, ['t-pagos', 't-futbol']).map((i) => i.id)).toEqual(['a', 'b']);
+    // Untyped only
+    expect(filterItemsByType(items, [UNTYPED_FILTER_ID]).map((i) => i.id)).toEqual(['c']);
+    // Type + Untyped
+    expect(filterItemsByType(items, ['t-pagos', UNTYPED_FILTER_ID]).map((i) => i.id)).toEqual([
+      'a',
+      'c',
+    ]);
   });
 });
 

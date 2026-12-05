@@ -3,6 +3,26 @@ import { addDaysToIsoDate, normalizeTimeHHMM } from '@/modules/ontrack/utils/dat
 
 export const UPCOMING_DEFAULT_DAYS = 7;
 
+export const UNTYPED_FILTER_ID = '__untyped__';
+
+/**
+ * Filters OnTrack items by one or more Type IDs (plus UNTYPED_FILTER_ID for items with type_id === null).
+ * Returns the original array reference when no filters are active.
+ */
+export function filterItemsByType(
+  items: readonly OnTrackItem[],
+  selectedTypeIds: readonly string[],
+): readonly OnTrackItem[] {
+  if (selectedTypeIds.length === 0) {
+    return items;
+  }
+  const selectedSet = new Set(selectedTypeIds);
+  const includeUntyped = selectedSet.has(UNTYPED_FILTER_ID);
+  return items.filter((item) =>
+    item.type_id === null ? includeUntyped : selectedSet.has(item.type_id),
+  );
+}
+
 export interface UpcomingDayGroup {
   date: string;
   items: OnTrackItem[];

@@ -18,6 +18,8 @@ export interface ListViewProps {
   typesById: ReadonlyMap<string, OnTrackType>;
   subscriptionsById?: ReadonlyMap<string, OnTrackCalendarSubscription>;
   todayIso: string;
+  isFiltered?: boolean;
+  onClearFilters?: () => void;
   onToggleComplete: (item: OnTrackItem) => void;
   onSelectItem: (item: OnTrackItem) => void;
   onCreateTask: () => void;
@@ -32,6 +34,8 @@ export function ListView({
   typesById,
   subscriptionsById,
   todayIso,
+  isFiltered = false,
+  onClearFilters,
   onToggleComplete,
   onSelectItem,
   onCreateTask,
@@ -56,19 +60,35 @@ export function ListView({
   return (
     <View style={styles.container}>
       {!hasAnyPending ? (
-        <EmptyState
-          title="Todo al día"
-          description="No tienes tareas ni eventos pendientes. Crea uno nuevo cuando lo necesites."
-          icon={
-            <CheckCircle2
-              size={tokens.icon.size.lg}
-              strokeWidth={tokens.icon.strokeWidth}
-              color={colors['brand-text']}
-            />
-          }
-          actionLabel="Nueva tarea"
-          onAction={onCreateTask}
-        />
+        isFiltered ? (
+          <EmptyState
+            title="Sin elementos con este filtro"
+            description="No hay tareas ni eventos pendientes para los tipos seleccionados."
+            icon={
+              <CheckCircle2
+                size={tokens.icon.size.lg}
+                strokeWidth={tokens.icon.strokeWidth}
+                color={colors['brand-text']}
+              />
+            }
+            actionLabel="Limpiar filtro"
+            onAction={onClearFilters}
+          />
+        ) : (
+          <EmptyState
+            title="Todo al día"
+            description="No tienes tareas ni eventos pendientes. Crea uno nuevo cuando lo necesites."
+            icon={
+              <CheckCircle2
+                size={tokens.icon.size.lg}
+                strokeWidth={tokens.icon.strokeWidth}
+                color={colors['brand-text']}
+              />
+            }
+            actionLabel="Nueva tarea"
+            onAction={onCreateTask}
+          />
+        )
       ) : (
         <>
           {/* 1. Atrasadas */}

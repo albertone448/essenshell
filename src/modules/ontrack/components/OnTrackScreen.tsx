@@ -2,17 +2,19 @@ import {
   Calendar,
   CalendarSync,
   CheckSquare,
+  ListFilter,
   MoreHorizontal,
   Plus,
   Repeat,
   Tag,
   X,
 } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
 import { CalendarView } from '@/modules/ontrack/components/CalendarView';
+import { resolveCategorySwatch } from '@/modules/ontrack/components/colorHelpers';
 import { ItemDetailSheet } from '@/modules/ontrack/components/ItemDetailSheet';
 import { ItemFormModal, type ItemFormValues } from '@/modules/ontrack/components/ItemFormModal';
 import { ListView } from '@/modules/ontrack/components/ListView';
@@ -25,6 +27,7 @@ import {
   type OnTrackItemKind,
   type OnTrackSeries,
 } from '@/modules/ontrack/types';
+import { filterItemsByType, UNTYPED_FILTER_ID } from '@/modules/ontrack/utils/listUtils';
 import { AppText, Button, SurfaceCard } from '@/shared/ui';
 
 type FormModalState =
@@ -42,19 +45,152 @@ type FormModalState =
  */
 export function OnTrackScreen() {
   const { width } = useWindowDimensions();
-  const { colors } = useTheme();
+  const { colors, colorScheme } = useTheme();
   const data = useOnTrackData();
   const isCompactMobile = width < tokens.breakpoint.medium;
 
   const [activeView, setActiveView] = useState<'list' | 'calendar'>('list');
   const [speedDialOpen, setSpeedDialOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [selectedTypeIds, setSelectedTypeIds] = useState<string[]>([]);
   const [selectedItem, setSelectedItem] = useState<OnTrackItem | null>(null);
   const [formState, setFormState] = useState<FormModalState>({ open: false });
   const [recurringOpen, setRecurringOpen] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Prune any selected type ID that was archived or removed so filters never get stuck
+  const effectiveSelectedTypeIds = useMemo(() => {
+    if (selectedTypeIds.length === 0) return selectedTypeIds;
+    const validIds = new Set(data.activeTypes.map((t) => t.id));
+    validIds.add(UNTYPED_FILTER_ID);
+    return selectedTypeIds.filter((id) => validIds.has(id));
+  }, [selectedTypeIds, data.activeTypes]);
+
+  const hasUntypedItems = useMemo(
+    () => data.items.some((item) => item.type_id === null),
+    [data.items],
+  );
+
+  const filteredItems = useMemo(
+    () => filterItemsByType(data.items, effectiveSelectedTypeIds),
+    [data.items, effectiveSelectedTypeIds],
+  );
+
+  const isFiltered = effectiveSelectedTypeIds.length > 0;
+
+  const toggleTypeFilter = (typeId: string) => {
+    setSelectedTypeIds((prev) =>
+      prev.includes(typeId) ? prev.filter((id) => id !== typeId) : [...prev, typeId],
+    );
+  };
+
+  const clearTypeFilters = () => {
+    setSelectedTypeIds([]);
+  };
+
+  const activeFilterSummary = useMemo(() => {
+    if (effectiveSelectedTypeIds.length === 0) return '';
+    return effectiveSelectedTypeIds
+      .map((id) =>
+        id === UNTYPED_FILTER_ID ? 'Sin tipo' : (data.typesById.get(id)?.name ?? 'Tipo'),
+      )
+      .join(' · ');
+  }, [effectiveSelectedTypeIds, data.typesById]);
+
+  const showFilterBar = data.activeTypes.length > 0 || hasUntypedItems;
+
+  const renderTypeFilterChips = (wrap: boolean) => {
+    const chips = (
+      <>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: !isFiltered }}
+          onPress={clearTypeFilters}
+          style={[
+            styles.filterChip,
+            {
+              backgroundColor: !isFiltered ? colors['brand-subtle'] : colors.surface,
+              borderColor: !isFiltered ? colors.brand : colors['border-subtle'],
+            },
+          ]}
+        >
+          <AppText variant="caption" tone={!isFiltered ? 'brand' : 'secondary'}>
+            Todos
+          </AppText>
+        </Pressable>
+
+        {data.activeTypes.map((type) => {
+          const active = effectiveSelectedTypeIds.includes(type.id);
+          const dotColor = resolveCategorySwatch(type.color, colorScheme).strong;
+          return (
+            <Pressable
+              key={type.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => toggleTypeFilter(type.id)}
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: active ? colors['brand-subtle'] : colors.surface,
+                  borderColor: active ? colors.brand : colors['border-subtle'],
+                },
+              ]}
+            >
+              <View style={[styles.filterDot, { backgroundColor: dotColor }]} />
+              <AppText variant="caption" tone={active ? 'brand' : 'secondary'}>
+                {type.name}
+              </AppText>
+            </Pressable>
+          );
+        })}
+
+        {hasUntypedItems || effectiveSelectedTypeIds.includes(UNTYPED_FILTER_ID) ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{
+              selected: effectiveSelectedTypeIds.includes(UNTYPED_FILTER_ID),
+            }}
+            onPress={() => toggleTypeFilter(UNTYPED_FILTER_ID)}
+            style={[
+              styles.filterChip,
+              {
+                backgroundColor: effectiveSelectedTypeIds.includes(UNTYPED_FILTER_ID)
+                  ? colors['brand-subtle']
+                  : colors.surface,
+                borderColor: effectiveSelectedTypeIds.includes(UNTYPED_FILTER_ID)
+                  ? colors.brand
+                  : colors['border-subtle'],
+              },
+            ]}
+          >
+            <AppText
+              variant="caption"
+              tone={effectiveSelectedTypeIds.includes(UNTYPED_FILTER_ID) ? 'brand' : 'secondary'}
+            >
+              Sin tipo
+            </AppText>
+          </Pressable>
+        ) : null}
+      </>
+    );
+
+    if (wrap) {
+      return <View style={styles.filterChipsWrap}>{chips}</View>;
+    }
+
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterChipsRow}
+      >
+        {chips}
+      </ScrollView>
+    );
+  };
 
   const handleToggleComplete = async (item: OnTrackItem) => {
     setActionError(null);
@@ -127,24 +263,68 @@ export function OnTrackScreen() {
         </View>
 
         {isCompactMobile ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Opciones de OnTrack (Recurrentes, Tipos y Calendarios)"
-            accessibilityState={{ expanded: mobileMenuOpen }}
-            onPress={() => setMobileMenuOpen((prev) => !prev)}
-            style={[
-              styles.mobileMenuButton,
-              {
-                backgroundColor: mobileMenuOpen ? colors['brand-subtle'] : colors.surface,
-                borderColor: mobileMenuOpen ? colors.brand : colors['border-subtle'],
-              },
-            ]}
-          >
-            <MoreHorizontal
-              size={tokens.icon.size.md}
-              color={mobileMenuOpen ? colors['brand-text'] : colors['text-primary']}
-            />
-          </Pressable>
+          <View style={styles.mobileHeaderActions}>
+            {showFilterBar ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isFiltered
+                    ? `Filtrar por tipo (${effectiveSelectedTypeIds.length} activos)`
+                    : 'Filtrar por tipo'
+                }
+                accessibilityState={{ expanded: mobileFilterOpen }}
+                onPress={() => {
+                  setMobileMenuOpen(false);
+                  setMobileFilterOpen((prev) => !prev);
+                }}
+                style={[
+                  styles.mobileMenuButton,
+                  {
+                    backgroundColor:
+                      mobileFilterOpen || isFiltered ? colors['brand-subtle'] : colors.surface,
+                    borderColor:
+                      mobileFilterOpen || isFiltered ? colors.brand : colors['border-subtle'],
+                  },
+                ]}
+              >
+                <ListFilter
+                  size={tokens.icon.size.md}
+                  color={
+                    mobileFilterOpen || isFiltered ? colors['brand-text'] : colors['text-primary']
+                  }
+                />
+                {isFiltered ? (
+                  <View style={[styles.filterBadge, { backgroundColor: colors.brand }]}>
+                    <AppText variant="caption" tone="onBrand" style={styles.filterBadgeText}>
+                      {effectiveSelectedTypeIds.length}
+                    </AppText>
+                  </View>
+                ) : null}
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Opciones de OnTrack (Recurrentes, Tipos y Calendarios)"
+              accessibilityState={{ expanded: mobileMenuOpen }}
+              onPress={() => {
+                setMobileFilterOpen(false);
+                setMobileMenuOpen((prev) => !prev);
+              }}
+              style={[
+                styles.mobileMenuButton,
+                {
+                  backgroundColor: mobileMenuOpen ? colors['brand-subtle'] : colors.surface,
+                  borderColor: mobileMenuOpen ? colors.brand : colors['border-subtle'],
+                },
+              ]}
+            >
+              <MoreHorizontal
+                size={tokens.icon.size.md}
+                color={mobileMenuOpen ? colors['brand-text'] : colors['text-primary']}
+              />
+            </Pressable>
+          </View>
         ) : (
           <View style={styles.headerActions}>
             <Button
@@ -209,6 +389,55 @@ export function OnTrackScreen() {
         </SurfaceCard>
       ) : null}
 
+      {isCompactMobile && mobileFilterOpen && showFilterBar ? (
+        <SurfaceCard style={styles.mobileFilterCard}>
+          <View style={styles.mobileFilterHeader}>
+            <AppText variant="caption" tone="tertiary">
+              FILTRAR POR TIPO
+            </AppText>
+            {isFiltered ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Limpiar filtro"
+                onPress={clearTypeFilters}
+                hitSlop={8}
+              >
+                <AppText variant="caption" tone="brand">
+                  Limpiar
+                </AppText>
+              </Pressable>
+            ) : null}
+          </View>
+          {renderTypeFilterChips(true)}
+        </SurfaceCard>
+      ) : null}
+
+      {isCompactMobile && !mobileFilterOpen && isFiltered ? (
+        <View
+          style={[
+            styles.activeFilterPill,
+            {
+              backgroundColor: colors['brand-subtle'],
+              borderColor: colors.brand,
+            },
+          ]}
+        >
+          <ListFilter size={14} color={colors['brand-text']} />
+          <AppText variant="caption" tone="brand" numberOfLines={1} style={styles.activeFilterText}>
+            {activeFilterSummary}
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Limpiar filtro"
+            onPress={clearTypeFilters}
+            hitSlop={8}
+            style={styles.activeFilterClear}
+          >
+            <X size={14} color={colors['brand-text']} />
+          </Pressable>
+        </View>
+      ) : null}
+
       {/* Primary controls: [Lista | Calendario] + Speed-dial "+ Nuevo" */}
       <View style={styles.controlsBar}>
         <View style={styles.viewSwitcher}>
@@ -265,6 +494,14 @@ export function OnTrackScreen() {
         </View>
       </View>
 
+      {/* Desktop/Tablet single-row Type filter bar */}
+      {!isCompactMobile && showFilterBar ? (
+        <View style={styles.desktopFilterBar}>
+          <ListFilter size={tokens.icon.size.sm} color={colors['text-tertiary']} />
+          {renderTypeFilterChips(false)}
+        </View>
+      ) : null}
+
       {/* Error banner with Reintentar */}
       {data.error || actionError ? (
         <SurfaceCard
@@ -305,17 +542,19 @@ export function OnTrackScreen() {
         </View>
       ) : activeView === 'list' ? (
         <ListView
-          items={data.items}
+          items={filteredItems}
           typesById={data.typesById}
           subscriptionsById={data.subscriptionsById}
           todayIso={data.todayIso}
+          isFiltered={isFiltered}
+          onClearFilters={clearTypeFilters}
           onToggleComplete={(item) => void handleToggleComplete(item)}
           onSelectItem={setSelectedItem}
           onCreateTask={() => openCreate('task')}
         />
       ) : (
         <CalendarView
-          items={data.items}
+          items={filteredItems}
           typesById={data.typesById}
           subscriptionsById={data.subscriptionsById}
           todayIso={data.todayIso}
@@ -446,6 +685,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: tokens.space['2'],
   },
+  mobileHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['2'],
+  },
   mobileMenuButton: {
     width: tokens.layout.minTouchTarget,
     height: tokens.layout.minTouchTarget,
@@ -453,6 +697,77 @@ const styles = StyleSheet.create({
     borderWidth: tokens.border.hairline,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: tokens.radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  filterBadgeText: {
+    fontSize: 10,
+    lineHeight: 12,
+  },
+  mobileFilterCard: {
+    padding: tokens.space['3'],
+    gap: tokens.space['2'],
+  },
+  mobileFilterHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  activeFilterPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['2'],
+    alignSelf: 'flex-start',
+    borderWidth: tokens.border.hairline,
+    borderRadius: tokens.radius.full,
+    paddingHorizontal: tokens.space['3'],
+    paddingVertical: tokens.space['1'],
+  },
+  activeFilterText: {
+    flexShrink: 1,
+  },
+  activeFilterClear: {
+    padding: 2,
+  },
+  desktopFilterBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['2'],
+  },
+  filterChipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['2'],
+    paddingRight: tokens.space['2'],
+  },
+  filterChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: tokens.space['2'],
+  },
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['2'],
+    borderWidth: tokens.border.hairline,
+    borderRadius: tokens.radius.full,
+    paddingHorizontal: tokens.space['3'],
+    paddingVertical: tokens.space['1'],
+    minHeight: 34,
+  },
+  filterDot: {
+    width: 8,
+    height: 8,
+    borderRadius: tokens.radius.full,
   },
   mobileMenuCard: {
     padding: tokens.space['2'],
