@@ -2,6 +2,7 @@ import { isSupabaseConfigured, supabase } from '@/core/supabase';
 import {
   type OnPaceHabit,
   type OnPaceHabitLog,
+  type OnPaceHabitPeriod,
   type OnPaceMonth,
   type OnPaceMonthlyGoal,
   type OnPaceMonthlyGoalItem,
@@ -11,6 +12,7 @@ import {
 } from '@/modules/onpace/types';
 import {
   filterHabitsForMonth,
+  groupPeriodsByHabit,
   toMonthEndIso,
   toMonthStartIso,
 } from '@/modules/onpace/utils/monthUtils';
@@ -38,6 +40,7 @@ export async function fetchOnPaceMonthSnapshot(params: {
       isCurrentMonth,
       habits: [],
       allHabits: [],
+      habitPeriods: [],
       logs: [],
       reflectionFields: [],
       allReflectionFields: [],
@@ -50,7 +53,7 @@ export async function fetchOnPaceMonthSnapshot(params: {
 
   await ensureSeededOnPaceDefaults();
 
-  const [habitsRes, logsRes, fieldsRes, entriesRes, monthRes, goalsRes, goalItemsRes] =
+  const [habitsRes, periodsRes, logsRes, fieldsRes, entriesRes, monthRes, goalsRes, goalItemsRes] =
     await Promise.all([
       supabase
         .from('onpace_habits')
@@ -58,6 +61,11 @@ export async function fetchOnPaceMonthSnapshot(params: {
         .eq('user_id', params.userId)
         .order('position', { ascending: true })
         .order('created_at', { ascending: true }),
+      supabase
+        .from('onpace_habit_periods')
+        .select('*')
+        .eq('user_id', params.userId)
+        .order('started_on', { ascending: true }),
       supabase
         .from('onpace_habit_logs')
         .select('*')
@@ -98,7 +106,7 @@ export async function fetchOnPaceMonthSnapshot(params: {
         .order('created_at', { ascending: true }),
     ]);
 
-  if (habitsRes.error || logsRes.error) {
+  if (habitsRes.error || periodsRes.error || logsRes.error) {
     throw new Error('No pudimos cargar tus hábitos de este mes.');
   }
   if (fieldsRes.error || entriesRes.error) {
@@ -109,10 +117,13 @@ export async function fetchOnPaceMonthSnapshot(params: {
   }
 
   const allHabits = (habitsRes.data ?? []) as OnPaceHabit[];
+  const habitPeriods = (periodsRes.data ?? []) as OnPaceHabitPeriod[];
+  const logs = (logsRes.data ?? []) as OnPaceHabitLog[];
   const allReflectionFields = (fieldsRes.data ?? []) as OnPaceReflectionField[];
   const reflectionEntries = (entriesRes.data ?? []) as OnPaceReflectionEntry[];
 
-  const visibleHabits = filterHabitsForMonth(allHabits, monthStart, params.todayIso);
+  const periodsByHabit = groupPeriodsByHabit(habitPeriods);
+  const visibleHabits = filterHabitsForMonth(allHabits, periodsByHabit, logs, monthStart);
 
   // In closed months, show fields that are active OR already have entries in that month
   const entryFieldIds = new Set(reflectionEntries.map((e) => e.field_id));
@@ -126,7 +137,8 @@ export async function fetchOnPaceMonthSnapshot(params: {
     isCurrentMonth,
     habits: visibleHabits,
     allHabits,
-    logs: (logsRes.data ?? []) as OnPaceHabitLog[],
+    habitPeriods,
+    logs,
     reflectionFields: visibleFields,
     allReflectionFields,
     reflectionEntries,

@@ -1,8 +1,12 @@
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
-import { type OnPaceHabit } from '@/modules/onpace/types';
-import { buildMonthDays, getDayState } from '@/modules/onpace/utils/monthUtils';
+import { type OnPaceHabit, type OnPaceHabitPeriod } from '@/modules/onpace/types';
+import {
+  buildMonthDays,
+  getDayState,
+  isHabitActiveOnDate,
+} from '@/modules/onpace/utils/monthUtils';
 import { AppText } from '@/shared/ui';
 
 export interface HabitMatrixProps {
@@ -10,6 +14,7 @@ export interface HabitMatrixProps {
   todayIso: string;
   selectedDayIso: string;
   habits: readonly OnPaceHabit[];
+  periodsByHabit: ReadonlyMap<string, readonly OnPaceHabitPeriod[]>;
   loggedKeySet: ReadonlySet<string>;
   /** Exact width of the days grid (matches PulseChart gridWidth). */
   gridWidth: number;
@@ -56,6 +61,7 @@ export function HabitMatrixGrid({
   todayIso,
   selectedDayIso,
   habits,
+  periodsByHabit,
   loggedKeySet,
   gridWidth,
   onSelectDay,
@@ -121,64 +127,72 @@ export function HabitMatrixGrid({
       </View>
 
       {/* Habit rows */}
-      {habits.map((habit) => (
-        <View key={habit.id} style={styles.row}>
-          {days.map((isoDate, idx) => {
-            const dayState = getDayState(isoDate, todayIso);
-            const isEditable = dayState === 'editable';
-            const isFuture = dayState === 'future';
-            const isToday = isoDate === todayIso;
-            const isChecked = loggedKeySet.has(`${habit.id}:${isoDate}`);
+      {habits.map((habit) => {
+        const habitPeriods = periodsByHabit.get(habit.id);
+        return (
+          <View key={habit.id} style={styles.row}>
+            {days.map((isoDate, idx) => {
+              const isActiveDay = isHabitActiveOnDate(habitPeriods, isoDate);
+              if (!isActiveDay) {
+                return <View key={isoDate} style={[styles.cellSlot, { width: colWidth }]} />;
+              }
 
-            return (
-              <Pressable
-                key={isoDate}
-                disabled={!isEditable}
-                accessibilityRole="checkbox"
-                accessibilityLabel={`${habit.name}, día ${idx + 1}`}
-                accessibilityState={{ checked: isChecked, disabled: !isEditable }}
-                onPress={() => onToggleHabit(habit.id, isoDate)}
-                style={[
-                  styles.cellSlot,
-                  { width: colWidth },
-                  Platform.OS === 'web'
-                    ? { cursor: isEditable ? 'pointer' : 'not-allowed' }
-                    : undefined,
-                ]}
-              >
-                {({ hovered }) => (
-                  <View
-                    style={[
-                      styles.square,
-                      {
-                        width: squareSize,
-                        height: squareSize,
-                        backgroundColor: isChecked
-                          ? colors.brand
-                          : isFuture
-                            ? colors['surface-sunken']
-                            : hovered && isEditable
-                              ? colors['brand-subtle']
-                              : colors.surface,
-                        borderColor: isChecked
-                          ? colors.brand
-                          : isFuture
-                            ? colors['border-subtle']
-                            : isToday
-                              ? colors.brand
+              const dayState = getDayState(isoDate, todayIso);
+              const isEditable = dayState === 'editable';
+              const isFuture = dayState === 'future';
+              const isToday = isoDate === todayIso;
+              const isChecked = loggedKeySet.has(`${habit.id}:${isoDate}`);
+
+              return (
+                <Pressable
+                  key={isoDate}
+                  disabled={!isEditable}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={`${habit.name}, día ${idx + 1}`}
+                  accessibilityState={{ checked: isChecked, disabled: !isEditable }}
+                  onPress={() => onToggleHabit(habit.id, isoDate)}
+                  style={[
+                    styles.cellSlot,
+                    { width: colWidth },
+                    Platform.OS === 'web'
+                      ? { cursor: isEditable ? 'pointer' : 'not-allowed' }
+                      : undefined,
+                  ]}
+                >
+                  {({ hovered }) => (
+                    <View
+                      style={[
+                        styles.square,
+                        {
+                          width: squareSize,
+                          height: squareSize,
+                          backgroundColor: isChecked
+                            ? colors.brand
+                            : isFuture
+                              ? colors['surface-sunken']
                               : hovered && isEditable
+                                ? colors['brand-subtle']
+                                : colors.surface,
+                          borderColor: isChecked
+                            ? colors.brand
+                            : isFuture
+                              ? colors['border-subtle']
+                              : isToday
                                 ? colors.brand
-                                : colors['border-strong'],
-                        opacity: isFuture ? 0.4 : 1,
-                      },
-                    ]}
-                  />
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
+                                : hovered && isEditable
+                                  ? colors.brand
+                                  : colors['border-strong'],
+                          opacity: isFuture ? 0.4 : 1,
+                        },
+                      ]}
+                    />
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        );
+      })}
     </View>
   );
 }

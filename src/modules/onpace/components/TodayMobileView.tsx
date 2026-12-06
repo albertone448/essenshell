@@ -4,11 +4,13 @@ import { tokens, useTheme } from '@/core/theme';
 import { DailyReflectionsCard } from '@/modules/onpace/components/DailyReflectionsCard';
 import {
   type OnPaceHabit,
+  type OnPaceHabitPeriod,
   type OnPaceReflectionEntry,
   type OnPaceReflectionField,
 } from '@/modules/onpace/types';
 import {
   buildRecentMonthDaysStrip,
+  filterHabitsForDate,
   formatDayHeadingEs,
   formatShortWeekdayEs,
   getDayState,
@@ -21,6 +23,7 @@ export interface TodayMobileViewProps {
   selectedDayIso: string;
   isCurrentMonth: boolean;
   habits: readonly OnPaceHabit[];
+  periodsByHabit: ReadonlyMap<string, readonly OnPaceHabitPeriod[]>;
   loggedKeySet: ReadonlySet<string>;
   reflectionFields: readonly OnPaceReflectionField[];
   reflectionEntries: readonly OnPaceReflectionEntry[];
@@ -38,6 +41,7 @@ export function TodayMobileView({
   selectedDayIso,
   isCurrentMonth,
   habits,
+  periodsByHabit,
   loggedKeySet,
   reflectionFields,
   reflectionEntries,
@@ -49,6 +53,7 @@ export function TodayMobileView({
   const stripDays = isCurrentMonth ? buildRecentMonthDaysStrip(todayIso, 7) : [];
   const dayState = getDayState(selectedDayIso, todayIso);
   const isEditable = dayState === 'editable';
+  const dayHabits = filterHabitsForDate(habits, periodsByHabit, selectedDayIso);
 
   return (
     <View style={styles.container}>
@@ -93,13 +98,14 @@ export function TodayMobileView({
           Hábitos · {formatDayHeadingEs(selectedDayIso, todayIso)}
         </AppText>
 
-        {habits.length === 0 ? (
+        {dayHabits.length === 0 ? (
           <AppText variant="body-sm" tone="tertiary">
-            No tienes hábitos activos todavía. Agrega uno desde el menú ⋯ → Hábitos y campos.
+            No tienes hábitos activos para este día. Agrega o reactiva uno desde el menú ⋯ → Hábitos
+            y campos.
           </AppText>
         ) : (
           <View style={styles.habitList}>
-            {habits.map((habit) => {
+            {dayHabits.map((habit) => {
               const checked = loggedKeySet.has(`${habit.id}:${selectedDayIso}`);
               return (
                 <Pressable

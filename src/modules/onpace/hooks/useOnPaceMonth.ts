@@ -26,6 +26,8 @@ import { type OnPaceMonthSnapshot } from '@/modules/onpace/types';
 import {
   canNavigateNextMonth,
   getDayState,
+  groupPeriodsByHabit,
+  isHabitActiveOnDate,
   shiftMonthStart,
   toMonthEndIso,
   toMonthStartIso,
@@ -117,6 +119,11 @@ export function useOnPaceMonth() {
     setSelectedDayIso(nextMonth === currentMonthStart ? todayIso : toMonthEndIso(nextMonth));
   }, [monthStart, todayIso, currentMonthStart]);
 
+  const periodsByHabit = useMemo(
+    () => groupPeriodsByHabit(snapshot?.habitPeriods ?? []),
+    [snapshot?.habitPeriods],
+  );
+
   const loggedKeySet = useMemo(() => {
     const set = new Set<string>();
     for (const log of snapshot?.logs ?? []) {
@@ -129,6 +136,9 @@ export function useOnPaceMonth() {
     async (habitId: string, logDate: string) => {
       if (!user || !snapshot) return;
       if (getDayState(logDate, todayIso) !== 'editable') {
+        return;
+      }
+      if (!isHabitActiveOnDate(periodsByHabit.get(habitId), logDate)) {
         return;
       }
 
@@ -160,7 +170,7 @@ export function useOnPaceMonth() {
         throw err;
       }
     },
-    [user, snapshot, todayIso, loggedKeySet, refresh],
+    [user, snapshot, todayIso, periodsByHabit, loggedKeySet, refresh],
   );
 
   const handleSaveReflection = useCallback(
@@ -354,6 +364,7 @@ export function useOnPaceMonth() {
     goPrevMonth,
     goNextMonth,
     snapshot,
+    periodsByHabit,
     loggedKeySet,
     loading,
     error,

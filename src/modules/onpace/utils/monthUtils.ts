@@ -1,4 +1,8 @@
-import { type OnPaceHabit } from '@/modules/onpace/types';
+import {
+  type OnPaceHabit,
+  type OnPaceHabitLog,
+  type OnPaceHabitPeriod,
+} from '@/modules/onpace/types';
 
 const MONTHS_ES = [
   'enero',
@@ -122,34 +126,113 @@ export function buildRecentMonthDaysStrip(todayIso: string, maxDays = 7): string
 }
 
 /**
- * Filters habits visible in the matrix for a given month:
- * - Current month: active habits only (archived_at === null)
- * - Closed past month: all habits active at any point during that month
- *   (started_on <= monthEnd AND (archived_at === null OR archived_at >= monthStart))
+ * Groups habit periods by habit_id for O(1) lookups during matrix and pulse rendering.
+ */
+export function groupPeriodsByHabit(
+  periods: readonly OnPaceHabitPeriod[],
+): Map<string, OnPaceHabitPeriod[]> {
+  const map = new Map<string, OnPaceHabitPeriod[]>();
+  for (const period of periods) {
+    const list = map.get(period.habit_id);
+    if (list) {
+      list.push(period);
+    } else {
+      map.set(period.habit_id, [period]);
+    }
+  }
+  return map;
+}
+
+/**
+ * Returns true if a habit has an active half-open period [started_on, ended_on) covering isoDate.
+ */
+export function isHabitActiveOnDate(
+  periods: readonly Pick<OnPaceHabitPeriod, 'started_on' | 'ended_on'>[] | undefined,
+  isoDate: string,
+): boolean {
+  if (!periods || periods.length === 0) {
+    return false;
+  }
+  return periods.some(
+    (p) => p.started_on <= isoDate && (p.ended_on === null || isoDate < p.ended_on),
+  );
+}
+
+/**
+ * Counts how many days in [monthStartIso, monthEndIso] a habit was active across all its periods.
+ */
+export function countHabitActiveDaysInMonth(
+  periods: readonly Pick<OnPaceHabitPeriod, 'started_on' | 'ended_on'>[] | undefined,
+  monthStartIso: string,
+): number {
+  if (!periods || periods.length === 0) {
+    return 0;
+  }
+  const days = buildMonthDays(monthStartIso);
+  let count = 0;
+  for (const day of days) {
+    if (isHabitActiveOnDate(periods, day)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Returns true if a habit has at least one active day inside [monthStartIso, monthEndIso].
+ */
+export function isHabitActiveInMonth(
+  periods: readonly Pick<OnPaceHabitPeriod, 'started_on' | 'ended_on'>[] | undefined,
+  monthStartIso: string,
+): boolean {
+  if (!periods || periods.length === 0) {
+    return false;
+  }
+  const monthEndIso = toMonthEndIso(monthStartIso);
+  return periods.some(
+    (p) => p.started_on <= monthEndIso && (p.ended_on === null || p.ended_on > monthStartIso),
+  );
+}
+
+/**
+ * Filters habits visible in the monthly matrix:
+ * A habit appears in a month if and only if it had at least 1 active day during that month
+ * OR already has at least 1 historical log in that month.
+ * If inactive for the entire month with no logs, it is omitted completely.
  */
 export function filterHabitsForMonth(
   allHabits: readonly OnPaceHabit[],
+  periodsByHabit: ReadonlyMap<
+    string,
+    readonly Pick<OnPaceHabitPeriod, 'started_on' | 'ended_on'>[]
+  >,
+  monthLogs: readonly Pick<OnPaceHabitLog, 'habit_id'>[],
   monthStartIso: string,
-  todayIso: string,
 ): OnPaceHabit[] {
-  const isCurrent = monthStartIso === toMonthStartIso(todayIso);
-  if (isCurrent) {
-    return allHabits
-      .filter((h) => h.archived_at === null)
-      .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name, 'es'));
-  }
+  const loggedHabitIds = new Set(monthLogs.map((l) => l.habit_id));
 
-  const monthEndIso = toMonthEndIso(monthStartIso);
   return allHabits
     .filter((h) => {
-      if (h.started_on > monthEndIso) {
-        return false;
-      }
-      if (!h.archived_at) {
+      if (loggedHabitIds.has(h.id)) {
         return true;
       }
-      const archivedDateIso = h.archived_at.slice(0, 10);
-      return archivedDateIso >= monthStartIso;
+      return isHabitActiveInMonth(periodsByHabit.get(h.id), monthStartIso);
     })
+    .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name, 'es'));
+}
+
+/**
+ * Filters habits active on a specific date (used by TodayMobileView).
+ */
+export function filterHabitsForDate(
+  allHabits: readonly OnPaceHabit[],
+  periodsByHabit: ReadonlyMap<
+    string,
+    readonly Pick<OnPaceHabitPeriod, 'started_on' | 'ended_on'>[]
+  >,
+  isoDate: string,
+): OnPaceHabit[] {
+  return allHabits
+    .filter((h) => isHabitActiveOnDate(periodsByHabit.get(h.id), isoDate))
     .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name, 'es'));
 }

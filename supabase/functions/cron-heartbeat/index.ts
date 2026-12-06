@@ -620,13 +620,18 @@ Deno.serve(async (req) => {
             .maybeSingle();
 
           if (claimed) {
-            const [habitsRes, logsRes, goalsRes, goalItemsRes] = await Promise.all([
+            const [habitsRes, periodsRes, logsRes, goalsRes, goalItemsRes] = await Promise.all([
               admin
                 .from('onpace_habits')
                 .select('id, name, started_on, archived_at, position')
                 .eq('user_id', userId)
-                .lte('started_on', prev.monthEnd)
                 .order('position', { ascending: true }),
+              admin
+                .from('onpace_habit_periods')
+                .select('habit_id, started_on, ended_on')
+                .eq('user_id', userId)
+                .lte('started_on', prev.monthEnd)
+                .or(`ended_on.is.null,ended_on.gt.${prev.monthStart}`),
               admin
                 .from('onpace_habit_logs')
                 .select('habit_id, log_date')
@@ -646,27 +651,53 @@ Deno.serve(async (req) => {
                 .eq('month_start', prev.monthStart),
             ]);
 
-            const eligibleHabits = (habitsRes.data ?? []).filter(
-              (h) => !h.archived_at || String(h.archived_at).slice(0, 10) >= prev.monthStart,
-            );
+            const periodsByHabit = new Map<
+              string,
+              { started_on: string; ended_on: string | null }[]
+            >();
+            for (const p of periodsRes.data ?? []) {
+              const list = periodsByHabit.get(p.habit_id) ?? [];
+              list.push({
+                started_on: String(p.started_on),
+                ended_on: p.ended_on ? String(p.ended_on) : null,
+              });
+              periodsByHabit.set(p.habit_id, list);
+            }
+
             const logsByHabit = new Map<string, number>();
             for (const l of logsRes.data ?? []) {
               logsByHabit.set(l.habit_id, (logsByHabit.get(l.habit_id) ?? 0) + 1);
             }
 
+            const countActiveDaysInClosedMonth = (
+              periods: { started_on: string; ended_on: string | null }[],
+            ): number => {
+              let activeDays = 0;
+              for (let d = 1; d <= prev.daysInMonth; d += 1) {
+                const dayIso = `${prev.monthStart.slice(0, 8)}${String(d).padStart(2, '0')}`;
+                const active = periods.some(
+                  (p) => p.started_on <= dayIso && (p.ended_on === null || dayIso < p.ended_on),
+                );
+                if (active) activeDays += 1;
+              }
+              return activeDays;
+            };
+
+            const eligibleHabits = (habitsRes.data ?? [])
+              .map((h) => {
+                const periods = periodsByHabit.get(h.id) ?? [];
+                const activeDays = countActiveDaysInClosedMonth(periods);
+                const count = logsByHabit.get(h.id) ?? 0;
+                return { habit: h, activeDays, count };
+              })
+              .filter((entry) => entry.activeDays > 0 || entry.count > 0);
+
             const lines: string[] = [];
             if (eligibleHabits.length > 0) {
               lines.push('<b>Hábitos</b>');
-              for (const h of eligibleHabits) {
-                const startDay =
-                  h.started_on > prev.monthStart ? Number(String(h.started_on).slice(8, 10)) : 1;
-                const endDay =
-                  h.archived_at && String(h.archived_at).slice(0, 10) <= prev.monthEnd
-                    ? Number(String(h.archived_at).slice(8, 10))
-                    : prev.daysInMonth;
-                const denom = Math.max(1, endDay - startDay + 1);
-                const count = logsByHabit.get(h.id) ?? 0;
-                lines.push(`• ${escapeTelegramHtml(h.name)}: ${count}/${denom} días`);
+              for (const { habit, activeDays, count } of eligibleHabits) {
+                const denom = Math.max(1, activeDays);
+                lines.push(`• ${escapeTelegramHtml(habit.name)}: ${count}/${denom} días`);
               }
             }
 

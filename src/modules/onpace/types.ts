@@ -9,6 +9,15 @@ export interface OnPaceHabit {
   updated_at: string;
 }
 
+export interface OnPaceHabitPeriod {
+  id: string;
+  user_id: string;
+  habit_id: string;
+  started_on: string;
+  ended_on: string | null;
+  created_at: string;
+}
+
 export interface OnPaceHabitLog {
   user_id: string;
   habit_id: string;
@@ -76,6 +85,7 @@ export interface OnPaceMonthSnapshot {
   isCurrentMonth: boolean;
   habits: OnPaceHabit[];
   allHabits: OnPaceHabit[];
+  habitPeriods: OnPaceHabitPeriod[];
   logs: OnPaceHabitLog[];
   reflectionFields: OnPaceReflectionField[];
   allReflectionFields: OnPaceReflectionField[];

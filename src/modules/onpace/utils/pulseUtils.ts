@@ -1,5 +1,9 @@
-import { type OnPaceHabitLog } from '@/modules/onpace/types';
-import { buildMonthDays, toMonthStartIso } from '@/modules/onpace/utils/monthUtils';
+import { type OnPaceHabitLog, type OnPaceHabitPeriod } from '@/modules/onpace/types';
+import {
+  buildMonthDays,
+  isHabitActiveOnDate,
+  toMonthStartIso,
+} from '@/modules/onpace/utils/monthUtils';
 
 export interface PulseDataPoint {
   dayIndex: number; // 0-based
@@ -25,6 +29,10 @@ export function buildMonthlyPulseSeries(params: {
   todayIso: string;
   logs: readonly OnPaceHabitLog[];
   visibleHabitsCount: number;
+  periodsByHabit?: ReadonlyMap<
+    string,
+    readonly Pick<OnPaceHabitPeriod, 'started_on' | 'ended_on'>[]
+  >;
 }): PulseSeries {
   const days = buildMonthDays(params.monthStartIso);
   const isCurrentMonth = params.monthStartIso === toMonthStartIso(params.todayIso);
@@ -34,7 +42,22 @@ export function buildMonthlyPulseSeries(params: {
     countByDate.set(log.log_date, (countByDate.get(log.log_date) ?? 0) + 1);
   }
 
-  let peak = Math.max(params.visibleHabitsCount, 1);
+  let peak = 1;
+  if (params.periodsByHabit && params.periodsByHabit.size > 0) {
+    for (const isoDate of days) {
+      let activeThatDay = 0;
+      for (const periods of params.periodsByHabit.values()) {
+        if (isHabitActiveOnDate(periods, isoDate)) {
+          activeThatDay += 1;
+        }
+      }
+      if (activeThatDay > peak) {
+        peak = activeThatDay;
+      }
+    }
+  } else {
+    peak = Math.max(params.visibleHabitsCount, 1);
+  }
   const points: PulseDataPoint[] = days.map((isoDate, dayIndex) => {
     const isFuture = isCurrentMonth && isoDate > params.todayIso;
     const count = isFuture ? 0 : (countByDate.get(isoDate) ?? 0);

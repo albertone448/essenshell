@@ -99,8 +99,9 @@ export function OnPaceScreen() {
         todayIso: data.todayIso,
         logs,
         visibleHabitsCount: habits.length,
+        periodsByHabit: data.periodsByHabit,
       }),
-    [data.monthStart, data.todayIso, logs, habits.length],
+    [data.monthStart, data.todayIso, logs, habits.length, data.periodsByHabit],
   );
 
   const daysInMonth = getDaysInMonth(data.monthStart);
@@ -288,6 +289,7 @@ export function OnPaceScreen() {
             selectedDayIso={data.selectedDayIso}
             isCurrentMonth={data.isCurrentMonth}
             habits={habits}
+            periodsByHabit={data.periodsByHabit}
             loggedKeySet={data.loggedKeySet}
             reflectionFields={snapshot.reflectionFields}
             reflectionEntries={snapshot.reflectionEntries}
@@ -324,6 +326,7 @@ export function OnPaceScreen() {
                       todayIso={data.todayIso}
                       selectedDayIso={data.selectedDayIso}
                       habits={habits}
+                      periodsByHabit={data.periodsByHabit}
                       loggedKeySet={data.loggedKeySet}
                       gridWidth={mobileGridWidth}
                       onSelectDay={(iso) => {
@@ -383,6 +386,7 @@ export function OnPaceScreen() {
                             todayIso={data.todayIso}
                             selectedDayIso={data.selectedDayIso}
                             habits={habits}
+                            periodsByHabit={data.periodsByHabit}
                             loggedKeySet={data.loggedKeySet}
                             gridWidth={effectiveDesktopGridWidth}
                             onSelectDay={data.setSelectedDayIso}
@@ -398,6 +402,7 @@ export function OnPaceScreen() {
                           todayIso={data.todayIso}
                           selectedDayIso={data.selectedDayIso}
                           habits={habits}
+                          periodsByHabit={data.periodsByHabit}
                           loggedKeySet={data.loggedKeySet}
                           gridWidth={effectiveDesktopGridWidth}
                           onSelectDay={data.setSelectedDayIso}

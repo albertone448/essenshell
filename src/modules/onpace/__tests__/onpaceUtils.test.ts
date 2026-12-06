@@ -1,13 +1,21 @@
-import { type OnPaceHabit, type OnPaceHabitLog } from '@/modules/onpace/types';
+import {
+  type OnPaceHabit,
+  type OnPaceHabitLog,
+  type OnPaceHabitPeriod,
+} from '@/modules/onpace/types';
 import { computeGoalProgress, isGoalItemCompleted } from '@/modules/onpace/utils/goalUtils';
 import {
   buildMonthDays,
   buildRecentMonthDaysStrip,
   canNavigateNextMonth,
+  countHabitActiveDaysInMonth,
+  filterHabitsForDate,
   filterHabitsForMonth,
   formatMonthTitleEs,
   getDaysInMonth,
   getDayState,
+  groupPeriodsByHabit,
+  isHabitActiveOnDate,
   shiftMonthStart,
 } from '@/modules/onpace/utils/monthUtils';
 import { buildMonthlyPulseSeries } from '@/modules/onpace/utils/pulseUtils';
@@ -60,7 +68,7 @@ describe('onpace monthUtils', () => {
     expect(buildRecentMonthDaysStrip('2026-12-10')).toHaveLength(7);
   });
 
-  it('filters habits differently for current month (active only) vs closed month (historically active)', () => {
+  it('supports multiple archive/restore periods with same-day effect and omits inactive-all-month habits', () => {
     const habits: OnPaceHabit[] = [
       makeHabit({
         id: 'active',
@@ -77,21 +85,91 @@ describe('onpace monthUtils', () => {
         archived_at: '2026-11-20T12:00:00Z',
       }),
       makeHabit({
-        id: 'started-dec',
+        id: 'fluctuating',
         name: 'Guitarra',
         position: 2,
-        started_on: '2026-12-02',
+        started_on: '2026-12-01',
         archived_at: null,
       }),
     ];
 
-    expect(filterHabitsForMonth(habits, '2026-12-01', '2026-12-10').map((h) => h.id)).toEqual([
+    // Fluctuating habit: active Dec 1..9 (archived Dec 10), restored Dec 15 (archived Dec 16), restored Dec 20..end
+    const periods: OnPaceHabitPeriod[] = [
+      {
+        id: 'p-1',
+        user_id: 'u-1',
+        habit_id: 'active',
+        started_on: '2026-11-01',
+        ended_on: null,
+        created_at: '',
+      },
+      {
+        id: 'p-2',
+        user_id: 'u-1',
+        habit_id: 'archived-nov',
+        started_on: '2026-11-01',
+        ended_on: '2026-11-20',
+        created_at: '',
+      },
+      {
+        id: 'p-3',
+        user_id: 'u-1',
+        habit_id: 'fluctuating',
+        started_on: '2026-12-01',
+        ended_on: '2026-12-10',
+        created_at: '',
+      },
+      {
+        id: 'p-4',
+        user_id: 'u-1',
+        habit_id: 'fluctuating',
+        started_on: '2026-12-15',
+        ended_on: '2026-12-16',
+        created_at: '',
+      },
+      {
+        id: 'p-5',
+        user_id: 'u-1',
+        habit_id: 'fluctuating',
+        started_on: '2026-12-20',
+        ended_on: null,
+        created_at: '',
+      },
+    ];
+
+    const byHabit = groupPeriodsByHabit(periods);
+
+    // Day-by-day exactness on the fluctuating habit (same-day effect on archive & restore)
+    const flucPeriods = byHabit.get('fluctuating');
+    expect(isHabitActiveOnDate(flucPeriods, '2026-12-09')).toBe(true);
+    expect(isHabitActiveOnDate(flucPeriods, '2026-12-10')).toBe(false); // archived on day 10
+    expect(isHabitActiveOnDate(flucPeriods, '2026-12-14')).toBe(false);
+    expect(isHabitActiveOnDate(flucPeriods, '2026-12-15')).toBe(true); // restored on day 15
+    expect(isHabitActiveOnDate(flucPeriods, '2026-12-16')).toBe(false); // archived on day 16
+    expect(isHabitActiveOnDate(flucPeriods, '2026-12-19')).toBe(false);
+    expect(isHabitActiveOnDate(flucPeriods, '2026-12-20')).toBe(true); // restored on day 20
+    expect(isHabitActiveOnDate(flucPeriods, '2026-12-31')).toBe(true);
+
+    // Exact active day count in December: 9 (1..9) + 1 (15) + 12 (20..31) = 22 days
+    expect(countHabitActiveDaysInMonth(flucPeriods, '2026-12-01')).toBe(22);
+
+    // December omits 'archived-nov' completely (inactive all month, no logs)
+    expect(filterHabitsForMonth(habits, byHabit, [], '2026-12-01').map((h) => h.id)).toEqual([
       'active',
-      'started-dec',
+      'fluctuating',
     ]);
-    expect(filterHabitsForMonth(habits, '2026-11-01', '2026-12-10').map((h) => h.id)).toEqual([
+
+    // November includes 'active' and 'archived-nov', omits 'fluctuating' (started in December)
+    expect(filterHabitsForMonth(habits, byHabit, [], '2026-11-01').map((h) => h.id)).toEqual([
       'active',
       'archived-nov',
+    ]);
+
+    // TodayMobileView per-day filtering hides fluctuating on archived day 10, shows on restored day 15
+    expect(filterHabitsForDate(habits, byHabit, '2026-12-10').map((h) => h.id)).toEqual(['active']);
+    expect(filterHabitsForDate(habits, byHabit, '2026-12-15').map((h) => h.id)).toEqual([
+      'active',
+      'fluctuating',
     ]);
   });
 });
