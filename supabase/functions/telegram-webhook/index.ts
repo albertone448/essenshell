@@ -1,12 +1,25 @@
 import { jsonResponse } from '../_shared/cors.ts';
+import { formatOnTrackTelegramNotification } from '../_shared/ontrackTelegramFormat.ts';
 import { createAdminClient } from '../_shared/supabaseAdmin.ts';
 import {
   answerCallbackQuery,
   editTelegramMessage,
-  escapeTelegramHtml,
   safeEqual,
   sendTelegramMessage,
 } from '../_shared/telegram.ts';
+
+function getTodayInTimezone(timezone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone || 'America/Costa_Rica',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const year = parts.find((p) => p.type === 'year')?.value ?? '2026';
+  const month = parts.find((p) => p.type === 'month')?.value ?? '01';
+  const day = parts.find((p) => p.type === 'day')?.value ?? '01';
+  return `${year}-${month}-${day}`;
+}
 
 interface TelegramUpdate {
   message?: {
@@ -47,7 +60,7 @@ async function handleOnTrackTaskCallback(
   const admin = createAdminClient();
   const { data: profile } = await admin
     .from('profiles')
-    .select('id')
+    .select('id, timezone')
     .eq('telegram_chat_id', chatId)
     .maybeSingle();
 
@@ -58,7 +71,7 @@ async function handleOnTrackTaskCallback(
 
   const { data: item } = await admin
     .from('ontrack_items')
-    .select('id, kind, status, title')
+    .select('id, kind, status, title, due_date, due_time, type_id, subscription_id, notes')
     .eq('id', itemId)
     .eq('user_id', profile.id)
     .maybeSingle();
@@ -68,14 +81,48 @@ async function handleOnTrackTaskCallback(
     return;
   }
 
-  const baseText = cq.message?.text
-    ? escapeTelegramHtml(cq.message.text)
-    : `<b>[OnTrack] ${escapeTelegramHtml(item.title)}</b>`;
+  let typeName: string | null = null;
+  if (item.type_id) {
+    const { data: typeRow } = await admin
+      .from('ontrack_types')
+      .select('name')
+      .eq('id', item.type_id)
+      .maybeSingle();
+    typeName = typeRow?.name ?? null;
+  }
+
+  let subscriptionName: string | null = null;
+  if (item.subscription_id) {
+    const { data: subRow } = await admin
+      .from('ontrack_calendar_subscriptions')
+      .select('name')
+      .eq('id', item.subscription_id)
+      .maybeSingle();
+    subscriptionName = subRow?.name ?? null;
+  }
+
+  const todayIso = getTodayInTimezone(profile.timezone || 'America/Costa_Rica');
+  const formatted = formatOnTrackTelegramNotification({
+    kind: 'task',
+    title: item.title,
+    dueDate: item.due_date ?? null,
+    dueTime: item.due_time ?? null,
+    todayIso,
+    typeName,
+    subscriptionName,
+    notes: item.notes ?? null,
+  });
 
   if (item.status === 'completed') {
     await answerCallbackQuery(cq.id, 'Ya estaba marcada como hecha.');
     if (messageId) {
-      await editTelegramMessage(chatId, messageId, `${baseText}\n\n✓ <i>Hecha</i>`);
+      await editTelegramMessage(
+        chatId,
+        messageId,
+        `${formatted.html}\n\n✓ <i>Hecha</i>`,
+        undefined,
+        `${formatted.plainText}\n\n✓ Hecha`,
+      );
     }
     return;
   }
@@ -83,7 +130,13 @@ async function handleOnTrackTaskCallback(
   if (item.status === 'omitted') {
     await answerCallbackQuery(cq.id, 'Ya estaba marcada como omitida.');
     if (messageId) {
-      await editTelegramMessage(chatId, messageId, `${baseText}\n\n— <i>Omitida</i>`);
+      await editTelegramMessage(
+        chatId,
+        messageId,
+        `${formatted.html}\n\n— <i>Omitida</i>`,
+        undefined,
+        `${formatted.plainText}\n\n— Omitida`,
+      );
     }
     return;
   }
@@ -115,12 +168,24 @@ async function handleOnTrackTaskCallback(
   if (action === 'done') {
     await answerCallbackQuery(cq.id, 'Marcada como hecha.');
     if (messageId) {
-      await editTelegramMessage(chatId, messageId, `${baseText}\n\n✓ <i>Hecha</i>`);
+      await editTelegramMessage(
+        chatId,
+        messageId,
+        `${formatted.html}\n\n✓ <i>Hecha</i>`,
+        undefined,
+        `${formatted.plainText}\n\n✓ Hecha`,
+      );
     }
   } else {
     await answerCallbackQuery(cq.id, 'Marcada como omitida.');
     if (messageId) {
-      await editTelegramMessage(chatId, messageId, `${baseText}\n\n— <i>Omitida</i>`);
+      await editTelegramMessage(
+        chatId,
+        messageId,
+        `${formatted.html}\n\n— <i>Omitida</i>`,
+        undefined,
+        `${formatted.plainText}\n\n— Omitida`,
+      );
     }
   }
 }

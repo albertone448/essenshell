@@ -37,6 +37,10 @@ import {
   isSimpleWeeklyRule,
 } from '@/modules/ontrack/utils/rruleUtils';
 import { formatHomeSummary } from '@/modules/ontrack/utils/summaryUtils';
+import {
+  escapeTelegramHtml,
+  formatOnTrackTelegramNotification,
+} from '@/modules/ontrack/utils/telegramFormatUtils';
 
 function makeItem(overrides: Partial<OnTrackItem>): OnTrackItem {
   return {
@@ -922,5 +926,104 @@ describe('icsUtils', () => {
     expect(plan.toUpdate.map((u) => u.existingId)).toEqual(['moved-1']);
     expect(plan.toDeleteIds).toEqual(['removed-1']);
     expect(plan.unchangedCount).toBe(1);
+  });
+});
+
+describe('telegramFormatUtils', () => {
+  it('formats Today (timed and all-day), Tomorrow, and another date without repeating Today/Tomorrow calendar date', () => {
+    const todayTimed = formatOnTrackTelegramNotification({
+      kind: 'task',
+      title: 'Pagar electricidad',
+      dueDate: '2026-12-06',
+      dueTime: '20:00:00',
+      todayIso: '2026-12-06',
+      typeName: 'Pagos',
+    });
+    expect(todayTimed.html).toBe(
+      '<b>[OnTrack]</b>\n<b>Pagar electricidad</b>\n<blockquote>Hoy · 8:00 p. m.\nTipo: Pagos</blockquote>',
+    );
+    expect(todayTimed.html).not.toContain('6 dic');
+    expect(todayTimed.plainText).not.toContain('<b>');
+    expect(todayTimed.plainText).not.toContain('<blockquote>');
+
+    const todayAllDay = formatOnTrackTelegramNotification({
+      kind: 'task',
+      title: 'Revisar presupuesto',
+      dueDate: '2026-12-06',
+      dueTime: null,
+      todayIso: '2026-12-06',
+    });
+    expect(todayAllDay.html).toBe(
+      '<b>[OnTrack]</b>\n<b>Revisar presupuesto</b>\n<blockquote>Hoy · Todo el día</blockquote>',
+    );
+
+    const tomorrowTask = formatOnTrackTelegramNotification({
+      kind: 'task',
+      title: 'Enviar reporte',
+      dueDate: '2026-12-07',
+      dueTime: '09:30',
+      todayIso: '2026-12-06',
+    });
+    expect(tomorrowTask.html).toContain('<blockquote>Mañana · 9:30 a. m.</blockquote>');
+    expect(tomorrowTask.html).not.toContain('7 dic');
+
+    const futureDate = formatOnTrackTelegramNotification({
+      kind: 'task',
+      title: 'Renovar licencia',
+      dueDate: '2026-12-15',
+      dueTime: null,
+      todayIso: '2026-12-06',
+    });
+    expect(futureDate.html).toContain('<blockquote>mar 15 dic · Todo el día</blockquote>');
+  });
+
+  it('formats overdue tasks with Atrasada header and Vencía moment, and events with Evento header', () => {
+    const overdueYesterday = formatOnTrackTelegramNotification({
+      kind: 'task',
+      title: 'Subir factura',
+      dueDate: '2026-12-05',
+      dueTime: '14:00',
+      todayIso: '2026-12-06',
+      typeName: 'Pagos',
+    });
+    expect(overdueYesterday.html).toBe(
+      '<b>[OnTrack]</b> · <b>Atrasada</b>\n<b>Subir factura</b>\n<blockquote>Vencía: Ayer · 2:00 p. m.\nTipo: Pagos</blockquote>',
+    );
+
+    const eventWithSub = formatOnTrackTelegramNotification({
+      kind: 'event',
+      title: '⚽️ Barcelona - Celta Vigo',
+      dueDate: '2026-12-06',
+      dueTime: '14:00:00',
+      todayIso: '2026-12-06',
+      typeName: 'Fútbol',
+      subscriptionName: 'Barcelona',
+      notes: 'LaLiga\nhttps://www.fotmob.com/match/5868154',
+    });
+    expect(eventWithSub.html).toBe(
+      '<b>[OnTrack]</b> · <b>Evento</b>\n<b>⚽️ Barcelona - Celta Vigo</b>\n<blockquote>Hoy · 2:00 p. m.\nTipo: Fútbol · Barcelona\nLaLiga\n<a href="https://www.fotmob.com/match/5868154">Abrir enlace</a></blockquote>',
+    );
+  });
+
+  it('escapes HTML special characters including quotes in titles, notes, types, and URLs', () => {
+    expect(escapeTelegramHtml('<script>&"test"</script>')).toBe(
+      '&lt;script&gt;&amp;&quot;test&quot;&lt;/script&gt;',
+    );
+
+    const tricky = formatOnTrackTelegramNotification({
+      kind: 'task',
+      title: 'Revisar <A & B> "urgente"',
+      dueDate: '2026-12-06',
+      dueTime: null,
+      todayIso: '2026-12-06',
+      typeName: 'I+D & "QA"',
+      notes: 'Ver detalles <aquí> en https://example.com/doc?a=1&b=2.',
+    });
+
+    expect(tricky.html).toContain('<b>Revisar &lt;A &amp; B&gt; &quot;urgente&quot;</b>');
+    expect(tricky.html).toContain('Tipo: I+D &amp; &quot;QA&quot;');
+    expect(tricky.html).toContain('Ver detalles &lt;aquí&gt; en');
+    expect(tricky.html).toContain('<a href="https://example.com/doc?a=1&amp;b=2">Abrir enlace</a>');
+    expect(tricky.plainText).toContain('Enlace: https://example.com/doc?a=1&b=2');
   });
 });

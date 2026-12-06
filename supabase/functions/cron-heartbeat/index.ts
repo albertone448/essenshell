@@ -9,6 +9,7 @@ import {
   type DailyDigestTypeInfo,
   renderOnTrackDailyEmail,
 } from '../_shared/ontrackDailyEmail.ts';
+import { formatOnTrackTelegramNotification } from '../_shared/ontrackTelegramFormat.ts';
 import { createAdminClient } from '../_shared/supabaseAdmin.ts';
 import {
   escapeTelegramHtml,
@@ -260,7 +261,7 @@ Deno.serve(async (req) => {
 
       const { data: item } = await admin
         .from('ontrack_items')
-        .select('id, kind, title, due_date, due_time, status, type_id, notes')
+        .select('id, kind, title, due_date, due_time, status, type_id, subscription_id, notes')
         .eq('id', alert.item_id)
         .maybeSingle();
 
@@ -280,28 +281,32 @@ Deno.serve(async (req) => {
         typeName = typeRow?.name ?? null;
       }
 
+      let subscriptionName: string | null = null;
+      if (item.subscription_id) {
+        const { data: subRow } = await admin
+          .from('ontrack_calendar_subscriptions')
+          .select('name')
+          .eq('id', item.subscription_id)
+          .maybeSingle();
+        subscriptionName = subRow?.name ?? null;
+      }
+
       const userPref = profileMap.get(alert.user_id) ?? {
         timezone: 'America/Costa_Rica',
         defaultAlertTime: '07:00',
       };
       const todayIso = getTodayInTimezone(userPref.timezone);
 
-      const details: string[] = [];
-      if (item.due_date) {
-        details.push(formatDateWordsEs(item.due_date, todayIso));
-      }
-      const timeLabel = formatTime12hEs(item.due_time);
-      if (timeLabel) {
-        details.push(timeLabel);
-      }
-      if (typeName) {
-        details.push(typeName);
-      }
-
-      const bodyLines = [escapeTelegramHtml(details.join(' · ') || 'Recordatorio')];
-      if (item.notes) {
-        bodyLines.push(escapeTelegramHtml(item.notes.slice(0, 200)));
-      }
+      const formatted = formatOnTrackTelegramNotification({
+        kind: item.kind === 'event' ? 'event' : 'task',
+        title: item.title,
+        dueDate: item.due_date ?? null,
+        dueTime: item.due_time ?? null,
+        todayIso,
+        typeName,
+        subscriptionName,
+        notes: item.notes ?? null,
+      });
 
       const replyMarkup =
         item.kind === 'task'
@@ -321,7 +326,9 @@ Deno.serve(async (req) => {
         moduleId: 'ontrack',
         moduleTag: 'OnTrack',
         title: item.title,
-        body: bodyLines.join('\n'),
+        body: formatted.plainText,
+        htmlMessage: formatted.html,
+        plainFallback: formatted.plainText,
         replyMarkup,
       });
 

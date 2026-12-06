@@ -53,9 +53,22 @@ export async function getAuthenticatedUser(
   return { user: data.user, error: null };
 }
 
-/** Escapes special HTML characters for Telegram parse_mode=HTML. */
+/** Escapes special HTML characters for Telegram parse_mode=HTML (including quotes for href). */
 export function escapeTelegramHtml(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function stripTelegramHtml(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, '')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&amp;', '&');
 }
 
 /** Sends a plain/HTML message (with optional inline keyboard) through the Telegram Bot API. */
@@ -63,6 +76,7 @@ export async function sendTelegramMessage(
   chatId: number,
   text: string,
   replyMarkup?: TelegramReplyMarkup,
+  plainFallback?: string,
 ): Promise<{ ok: boolean; messageId?: number; error?: string }> {
   const token = getBotToken();
   const payload: Record<string, unknown> = {
@@ -83,6 +97,28 @@ export async function sendTelegramMessage(
 
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
+    // Fallback to plain text if Telegram rejects HTML entities (HTTP 400)
+    if (response.status === 400) {
+      const fallbackPayload: Record<string, unknown> = {
+        chat_id: chatId,
+        text: plainFallback ?? stripTelegramHtml(text),
+        disable_web_page_preview: true,
+      };
+      if (replyMarkup) {
+        fallbackPayload.reply_markup = replyMarkup;
+      }
+      const fallbackRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fallbackPayload),
+      });
+      if (fallbackRes.ok) {
+        const fbJson = (await fallbackRes.json().catch(() => null)) as {
+          result?: { message_id?: number };
+        } | null;
+        return { ok: true, messageId: fbJson?.result?.message_id };
+      }
+    }
     return { ok: false, error: detail || `Telegram HTTP ${response.status}` };
   }
 
@@ -112,9 +148,10 @@ export async function editTelegramMessage(
   messageId: number,
   text: string,
   replyMarkup?: TelegramReplyMarkup,
+  plainFallback?: string,
 ): Promise<void> {
   const token = getBotToken();
-  await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
+  const response = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -126,6 +163,20 @@ export async function editTelegramMessage(
       reply_markup: replyMarkup ?? { inline_keyboard: [] },
     }),
   });
+
+  if (!response.ok && response.status === 400) {
+    await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        message_id: messageId,
+        text: plainFallback ?? stripTelegramHtml(text),
+        disable_web_page_preview: true,
+        reply_markup: replyMarkup ?? { inline_keyboard: [] },
+      }),
+    });
+  }
 }
 
 export interface ModuleNotificationInput {
@@ -135,6 +186,10 @@ export interface ModuleNotificationInput {
   moduleTag: string;
   title: string;
   body: string;
+  /** Optional pre-formatted HTML message (overrides default [moduleTag] title/body wrapper). */
+  htmlMessage?: string;
+  /** Optional plain-text fallback if Telegram rejects HTML entities. */
+  plainFallback?: string;
   replyMarkup?: TelegramReplyMarkup;
 }
 
@@ -175,11 +230,14 @@ export async function sendModuleTelegramNotification(
     return { sent: false, reason: 'notifications_paused' };
   }
 
-  const message = `<b>[${escapeTelegramHtml(input.moduleTag)}] ${escapeTelegramHtml(input.title)}</b>\n${input.body}`;
+  const message =
+    input.htmlMessage ??
+    `<b>[${escapeTelegramHtml(input.moduleTag)}] ${escapeTelegramHtml(input.title)}</b>\n${input.body}`;
   const result = await sendTelegramMessage(
     Number(profile.telegram_chat_id),
     message,
     input.replyMarkup,
+    input.plainFallback,
   );
   return result.ok
     ? { sent: true, messageId: result.messageId }
