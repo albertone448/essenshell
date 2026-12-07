@@ -49,11 +49,14 @@ export function ManagePuzzlesModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        style={[styles.backdrop, isDesktop ? styles.backdropCenter : styles.backdropBottom]}
-        onPress={onClose}
-      >
+      <View style={[styles.backdrop, isDesktop ? styles.backdropCenter : styles.backdropBottom]}>
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar gestión de cubos"
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
+        <View
           style={[
             styles.sheet,
             isDesktop ? styles.sheetDesktop : styles.sheetMobile,
@@ -62,7 +65,6 @@ export function ManagePuzzlesModal({
               borderColor: colors['border-subtle'],
             },
           ]}
-          onPress={(event) => event.stopPropagation()}
         >
           <View style={styles.header}>
             <AppText variant="title-2">Cubos</AppText>
@@ -80,7 +82,7 @@ export function ManagePuzzlesModal({
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.body}>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.body} nestedScrollEnabled>
             <AppText variant="body-sm" tone="secondary">
               Activa los cubos que quieras usar. Desactivar un cubo lo oculta de tu lista sin borrar
               sus tiempos ni métricas.
@@ -131,8 +133,8 @@ export function ManagePuzzlesModal({
               })}
             </View>
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -178,6 +180,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: tokens.radius.full,
+  },
+  scroll: {
+    flexShrink: 1,
   },
   body: {
     paddingHorizontal: tokens.space['5'],

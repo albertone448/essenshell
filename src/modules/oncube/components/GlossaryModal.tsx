@@ -76,11 +76,14 @@ export function GlossaryModal({ visible, onClose }: GlossaryModalProps) {
       animationType={reduceMotion ? 'none' : 'fade'}
       onRequestClose={onClose}
     >
-      <Pressable
-        style={[styles.backdrop, isDesktop ? styles.backdropCenter : styles.backdropBottom]}
-        onPress={onClose}
-      >
+      <View style={[styles.backdrop, isDesktop ? styles.backdropCenter : styles.backdropBottom]}>
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar guía de OnCube"
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
+        <View
           style={[
             styles.sheet,
             isDesktop ? styles.sheetDesktop : styles.sheetMobile,
@@ -89,7 +92,6 @@ export function GlossaryModal({ visible, onClose }: GlossaryModalProps) {
               borderColor: colors['border-subtle'],
             },
           ]}
-          onPress={(event) => event.stopPropagation()}
         >
           <View style={[styles.header, { borderBottomColor: colors['border-subtle'] }]}>
             <View style={styles.headerCopy}>
@@ -112,7 +114,12 @@ export function GlossaryModal({ visible, onClose }: GlossaryModalProps) {
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.body}>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.body}
+            nestedScrollEnabled
+            showsVerticalScrollIndicator
+          >
             {/* Section 1: Metrics */}
             <View style={styles.section}>
               <AppText variant="overline" tone="brand">
@@ -272,8 +279,8 @@ export function GlossaryModal({ visible, onClose }: GlossaryModalProps) {
               </View>
             </View>
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -324,6 +331,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: tokens.radius.full,
+  },
+  scroll: {
+    flexShrink: 1,
   },
   body: {
     paddingHorizontal: tokens.space['5'],
