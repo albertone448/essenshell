@@ -46,12 +46,12 @@ export function MantraCard({ monthStart, mantra, readOnly, onSave }: MantraCardP
 
       {readOnly ? (
         <AppText variant="body" tone={mantra.trim() ? 'primary' : 'tertiary'}>
-          {mantra.trim() || 'Sin mantra registrado en este mes.'}
+          {mantra.trim() || 'Sin mantra este mes.'}
         </AppText>
       ) : (
         <TextField
           label="Frase o intención del mes"
-          placeholder="Ej. Constancia suave, sin prisas."
+          placeholder="Escribe tu intención del mes..."
           value={field.value}
           onChangeText={field.onChangeText}
           onBlur={field.onBlur}

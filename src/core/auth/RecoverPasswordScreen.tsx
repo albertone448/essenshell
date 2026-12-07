@@ -149,7 +149,7 @@ export function RecoverPasswordScreen() {
         <SurfaceCard style={styles.card}>
           <View style={styles.topRow}>
             <Button
-              label="Volver a entrar"
+              label="Volver al inicio de sesión"
               variant="text"
               icon={
                 <ArrowLeft
@@ -167,13 +167,13 @@ export function RecoverPasswordScreen() {
               <View style={styles.heading}>
                 <AppText variant="title-1">Recuperar contraseña</AppText>
                 <AppText variant="body-sm" tone="secondary">
-                  Te enviaremos un código de 6 dígitos a tu correo para elegir una nueva contraseña.
+                  Te enviaremos un código de 6 dígitos a tu correo.
                 </AppText>
               </View>
 
               <TextField
                 label="Correo o usuario"
-                placeholder="albertone"
+                placeholder="usuario o correo@ejemplo.com"
                 autoCapitalize="none"
                 autoCorrect={false}
                 value={identifier}
@@ -202,7 +202,7 @@ export function RecoverPasswordScreen() {
                 <AppText variant="body-sm" tone="secondary">
                   {maskedEmail
                     ? `Enviamos un código de 6 dígitos a ${maskedEmail}.`
-                    : 'Si la cuenta existe, enviamos un código de 6 dígitos a tu correo registrado.'}
+                    : 'Si la cuenta existe, enviamos el código a tu correo.'}
                 </AppText>
               </View>
 

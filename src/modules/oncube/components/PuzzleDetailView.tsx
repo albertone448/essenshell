@@ -69,7 +69,7 @@ export function PuzzleDetailView({
         <AppText variant="title-1">{puzzle.puzzle_name}</AppText>
         <AppText variant="body-sm" tone="secondary">
           {stats.solve_count === 0
-            ? 'Sin tiempos registrados'
+            ? 'Sin tiempos'
             : stats.solve_count === 1
               ? '1 tiempo guardado'
               : `${stats.solve_count} tiempos guardados`}
@@ -153,8 +153,7 @@ export function PuzzleDetailView({
           </View>
         ) : recentFive.length === 0 ? (
           <AppText variant="body-sm" tone="secondary">
-            Aún no tienes tiempos en {puzzle.puzzle_name}. Pulsa &quot;Tomar tiempo&quot; para
-            empezar tu sesión.
+            Sin tiempos en {puzzle.puzzle_name}. Pulsa &quot;Tomar tiempo&quot; para comenzar.
           </AppText>
         ) : (
           <View style={styles.solveList}>

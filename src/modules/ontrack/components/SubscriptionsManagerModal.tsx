@@ -273,8 +273,8 @@ export function SubscriptionsManagerModal({
               <>
                 <View style={styles.listTopRow}>
                   <AppText variant="body-sm" tone="secondary" style={styles.subtitle}>
-                    Suscribe enlaces públicos .ics o webcal:// (ej. FotMob o agendas académicas). Se
-                    actualizan cada 12 h dentro de los próximos 90 días.
+                    Agrega calendarios públicos (.ics o webcal://). Se sincronizan cada 12 h para
+                    los próximos 90 días.
                   </AppText>
                   <Button
                     label="Añadir"
@@ -295,7 +295,7 @@ export function SubscriptionsManagerModal({
                     ]}
                   >
                     <AppText variant="body-sm" tone="tertiary">
-                      Aún no tienes calendarios externos suscritos.
+                      No tienes calendarios suscritos.
                     </AppText>
                   </View>
                 ) : (
@@ -423,7 +423,7 @@ export function SubscriptionsManagerModal({
               <View style={styles.form}>
                 <TextField
                   label="Nombre"
-                  placeholder="Ej. Partidos Barcelona, Calendario U"
+                  placeholder="Ej. Calendario académico, Deportes"
                   value={name}
                   onChangeText={setName}
                   maxLength={80}

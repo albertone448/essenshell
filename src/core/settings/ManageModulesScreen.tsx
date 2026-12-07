@@ -101,8 +101,8 @@ export function ManageModulesScreen() {
         <View style={styles.header}>
           <AppText variant="title-1">Módulos</AppText>
           <AppText variant="body-sm" tone="secondary">
-            Los primeros aparecen en la barra inferior. Desactivar un módulo lo oculta y pausa sus
-            avisos; tus datos se conservan.
+            El orden define tu navegación. Al desactivar un módulo se ocultan sus vistas y avisos
+            sin perder tus datos.
           </AppText>
         </View>
 
@@ -114,7 +114,7 @@ export function ManageModulesScreen() {
           {activeModules.length === 0 ? (
             <SurfaceCard variant="sunken">
               <AppText variant="body-sm" tone="secondary">
-                No hay módulos activos. Activa uno abajo para verlo en Inicio.
+                No tienes módulos activos.
               </AppText>
             </SurfaceCard>
           ) : (

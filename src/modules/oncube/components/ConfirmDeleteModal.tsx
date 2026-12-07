@@ -48,7 +48,7 @@ export function ConfirmDeleteModal({
           ) : null}
 
           <AppText variant="body-sm" tone="secondary">
-            Esta acción elimina el registro y recalcula tus métricas.
+            Se eliminará el registro y se actualizarán tus métricas.
           </AppText>
 
           <View style={styles.actions}>

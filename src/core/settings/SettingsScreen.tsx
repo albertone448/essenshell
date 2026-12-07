@@ -131,7 +131,7 @@ export function SettingsScreen() {
       setPendingLinkUrl(data.linkUrl);
       setTelegramMessage({
         tone: 'info',
-        text: 'Abrimos Telegram. Toca "Iniciar" en @essenshell_bot y luego pulsa "Actualizar estado".',
+        text: 'Toca "Iniciar" en @essenshell_bot y luego pulsa "Actualizar estado".',
       });
 
       const canOpen = await Linking.canOpenURL(data.linkUrl);
@@ -170,7 +170,7 @@ export function SettingsScreen() {
       }
       setTelegramMessage({
         tone: 'success',
-        text: 'Listo. Enviamos un mensaje de prueba a tu chat de Telegram.',
+        text: 'Mensaje de prueba enviado.',
       });
     } finally {
       setTelegramBusy(false);
@@ -190,7 +190,7 @@ export function SettingsScreen() {
       await refreshProfile();
       setTelegramMessage({
         tone: 'info',
-        text: 'Tu chat de Telegram quedó desvinculado.',
+        text: 'Telegram desvinculado.',
       });
     } finally {
       setTelegramBusy(false);
@@ -246,7 +246,7 @@ export function SettingsScreen() {
     if (!isValidIanaTimezone(trimmedTz)) {
       setScheduleFeedback({
         tone: 'error',
-        text: 'Zona horaria no válida. Usa formato IANA, por ejemplo America/Costa_Rica.',
+        text: 'Zona horaria no válida. Ejemplo: America/Costa_Rica.',
       });
       return;
     }
@@ -255,7 +255,7 @@ export function SettingsScreen() {
     if (!normalizedTime) {
       setScheduleFeedback({
         tone: 'error',
-        text: 'Escribe la hora en formato 24h HH:mm, por ejemplo 07:00.',
+        text: 'Hora no válida. Usa el formato HH:mm (ej. 07:00).',
       });
       return;
     }
@@ -286,7 +286,7 @@ export function SettingsScreen() {
       setIsEditingSchedule(false);
       setScheduleFeedback({
         tone: 'success',
-        text: `Listo. Avisos estándar a las ${formatTime12hEs(normalizedTime)} (${trimmedTz}).`,
+        text: `Horario guardado: ${formatTime12hEs(normalizedTime)} (${trimmedTz}).`,
       });
     } finally {
       setSavingSchedule(false);
@@ -333,7 +333,7 @@ export function SettingsScreen() {
       setNewPassword('');
       setConfirmPassword('');
       setIsChangingPassword(false);
-      setPasswordSuccess('Listo. Tu contraseña se actualizó.');
+      setPasswordSuccess('Contraseña actualizada.');
     } finally {
       setUpdatingPassword(false);
     }
@@ -393,8 +393,8 @@ export function SettingsScreen() {
 
           <AppText variant="body-sm" tone="secondary">
             {isTelegramLinked
-              ? 'Tu chat con @essenshell_bot está activo para recibir avisos.'
-              : 'Vincula tu chat para recibir avisos donde sí los vas a ver.'}
+              ? 'Tu cuenta de Telegram está activa para recibir avisos.'
+              : 'Vincula tu cuenta para recibir recordatorios en Telegram.'}
           </AppText>
 
           {telegramMessage ? (
@@ -504,7 +504,7 @@ export function SettingsScreen() {
                 <View style={styles.toggleCopy}>
                   <AppText variant="label">Avisos de módulos por Telegram</AppText>
                   <AppText variant="body-sm" tone="secondary">
-                    Control global para pausar o reanudar todos los recordatorios.
+                    Activa o pausa todos los recordatorios.
                   </AppText>
                 </View>
                 <Switch
@@ -521,9 +521,8 @@ export function SettingsScreen() {
                   <View style={styles.toggleCopy}>
                     <AppText variant="label">Resumen diario de OnTrack por correo</AppText>
                     <AppText variant="body-sm" tone="secondary">
-                      Un único correo al día a tu hora estándar (
-                      {formatTime12hEs(alertTimeInput) ?? '7:00 a. m.'}) con tareas atrasadas y
-                      pendientes de hoy.
+                      Un correo diario a las {formatTime12hEs(alertTimeInput) ?? '7:00 a. m.'} con
+                      tus tareas atrasadas y pendientes de hoy.
                     </AppText>
                   </View>
                   <Switch
@@ -612,7 +611,7 @@ export function SettingsScreen() {
                 </View>
 
                 <TextField
-                  label="Zona horaria (IANA)"
+                  label="Zona horaria"
                   placeholder="America/Costa_Rica"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -756,7 +755,7 @@ export function SettingsScreen() {
           </View>
 
           <AppText variant="body-sm" tone="secondary">
-            Elige qué módulos quieres ver y en qué orden aparecen en Inicio y la barra inferior.
+            Activa, desactiva y ordena tus módulos.
           </AppText>
 
           <View style={styles.cardAction}>
@@ -771,7 +770,7 @@ export function SettingsScreen() {
         <SurfaceCard style={styles.card}>
           <AppText variant="title-3">Apariencia</AppText>
           <AppText variant="body-sm" tone="secondary">
-            Sigue la preferencia del sistema por defecto o fija el tema manualmente.
+            Elige el tema de la aplicación.
           </AppText>
 
           <View style={styles.actionsRow}>
@@ -858,7 +857,7 @@ export function SettingsScreen() {
           ) : (
             <>
               <AppText variant="body-sm" tone="secondary">
-                Actualiza tu contraseña confirmando primero la actual.
+                Actualiza tu contraseña de acceso.
               </AppText>
 
               {passwordSuccess ? (
@@ -888,7 +887,7 @@ export function SettingsScreen() {
             <AppText variant="title-3">Sesión</AppText>
           </View>
           <AppText variant="body-sm" tone="secondary">
-            Tu sesión se mantiene abierta en este dispositivo hasta que la cierres.
+            La sesión permanece activa en este dispositivo.
           </AppText>
           <View style={styles.cardAction}>
             <Button

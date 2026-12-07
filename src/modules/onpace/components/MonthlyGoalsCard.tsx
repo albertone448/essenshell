@@ -175,14 +175,14 @@ export function MonthlyGoalsCard({
         >
           <TextField
             label="Nombre de la meta"
-            placeholder="Ej. Álbumes, Lecturas, Proyectos..."
+            placeholder="Ej. Libros, Proyectos, Rutas..."
             value={newTitle}
             onChangeText={setNewTitle}
           />
 
           <View style={styles.modeRow}>
             <Button
-              label="Con objetivo numérico"
+              label="Con meta numérica"
               variant={isNumericMode ? 'primary' : 'secondary'}
               onPress={() => setIsNumericMode(true)}
             />
@@ -232,9 +232,7 @@ export function MonthlyGoalsCard({
       {goals.length === 0 ? (
         <View style={styles.emptyBox}>
           <AppText variant="body-sm" tone="tertiary">
-            {readOnly
-              ? 'No hubo metas registradas en este mes.'
-              : 'Aún no has definido metas para este mes.'}
+            {readOnly ? 'No hubo metas registradas en este mes.' : 'Sin metas para este mes.'}
           </AppText>
         </View>
       ) : (

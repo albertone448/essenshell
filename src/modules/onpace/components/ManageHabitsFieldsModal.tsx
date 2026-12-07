@@ -141,7 +141,7 @@ export function ManageHabitsFieldsModal({
                 <View style={styles.addInput}>
                   <TextField
                     label="Nuevo hábito"
-                    placeholder="Ej. Ejercicio, Guitarra..."
+                    placeholder="Ej. Ejercicio, Lectura..."
                     value={newHabitName}
                     onChangeText={setNewHabitName}
                   />

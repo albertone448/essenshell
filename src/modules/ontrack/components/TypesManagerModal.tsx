@@ -211,7 +211,7 @@ export function TypesManagerModal({
         typeItem.default_alerts.map((a) => formatAlertConfigEs(a, defaultAlertTime)).join(', '),
       );
     }
-    return parts.length > 0 ? parts.join(' · ') : 'Sin plantilla por defecto';
+    return parts.length > 0 ? parts.join(' · ') : 'Sin valores predeterminados';
   };
 
   return (
@@ -346,7 +346,7 @@ export function TypesManagerModal({
 
                 <TimePickerField
                   label="Hora por defecto (opcional)"
-                  helperText="Déjalo vacío para elementos de todo el día."
+                  helperText="Opcional. Si lo dejas vacío, será todo el día."
                   value={defaultTime || null}
                   allowClear
                   onChange={(nextTime) => {
@@ -376,8 +376,8 @@ export function TypesManagerModal({
                     ]}
                   >
                     <AppText variant="body-sm">
-                      Tienes {propagatePromptCount} elementos pendientes con este tipo. ¿Quieres
-                      aplicar la nueva plantilla también a ellos? (Los finalizados no se tocan.)
+                      Hay {propagatePromptCount} elementos pendientes con este tipo. ¿Aplicar estos
+                      cambios también a ellos? Los finalizados no cambiarán.
                     </AppText>
                     <View style={styles.chipRow}>
                       <Button

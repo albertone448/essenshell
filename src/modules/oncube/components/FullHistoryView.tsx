@@ -74,7 +74,7 @@ export function FullHistoryView({
         <AppText variant="title-1">Historial · {puzzle.puzzle_name}</AppText>
         <AppText variant="body-sm" tone="secondary">
           {stats.solve_count === 0
-            ? 'Sin tiempos guardados'
+            ? 'Sin tiempos'
             : stats.solve_count === 1
               ? '1 tiempo guardado'
               : `${stats.solve_count} tiempos guardados`}
@@ -137,7 +137,7 @@ export function FullHistoryView({
           </View>
         ) : solves.length === 0 ? (
           <AppText variant="body-sm" tone="secondary">
-            Todavía no hay tiempos registrados para {puzzle.puzzle_name}.
+            Sin tiempos registrados.
           </AppText>
         ) : (
           <View style={styles.list}>

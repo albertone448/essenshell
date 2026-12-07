@@ -231,7 +231,7 @@ export function AlertsEditor({
                   >
                     <TimePickerField
                       label="Hora específica para este aviso"
-                      helperText={`Si la quitas, volverá a tu hora estándar (${standardTimeLabel}).`}
+                      helperText={`Vacío usa tu hora estándar (${standardTimeLabel}).`}
                       value={alert.at_time}
                       allowClear
                       onChange={(nextTime) => handleUpdateAlertTime(index, nextTime)}

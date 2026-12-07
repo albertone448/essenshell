@@ -100,8 +100,7 @@ export function TodayMobileView({
 
         {dayHabits.length === 0 ? (
           <AppText variant="body-sm" tone="tertiary">
-            No tienes hábitos activos para este día. Agrega o reactiva uno desde el menú ⋯ → Hábitos
-            y campos.
+            Sin hábitos activos para este día. Gestiónalos desde ⋯ → Hábitos y campos.
           </AppText>
         ) : (
           <View style={styles.habitList}>

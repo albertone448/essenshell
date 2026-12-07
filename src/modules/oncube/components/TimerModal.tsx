@@ -345,11 +345,11 @@ export function TimerModal({
     ? 'Suelta para iniciar'
     : isRunning
       ? Platform.OS === 'web'
-        ? 'Pulsa cualquier tecla o toca para detener'
-        : 'Toca en cualquier parte del área para detener'
+        ? 'Cualquier tecla o toque para detener'
+        : 'Toca para detener'
       : Platform.OS === 'web'
-        ? 'Mantén presionada Space o el área y suelta para iniciar'
-        : 'Mantén presionado el área y suelta para iniciar';
+        ? 'Mantén Space o presiona aquí y suelta para iniciar'
+        : 'Mantén presionado y suelta para iniciar';
 
   return (
     <Modal
@@ -477,7 +477,7 @@ export function TimerModal({
               </AppText>
             ) : (
               <AppText variant="body-sm" tone="secondary" style={styles.hintText}>
-                Tiempo detenido · elige qué hacer para continuar
+                Guarda o descarta para continuar
               </AppText>
             )}
 

@@ -84,8 +84,7 @@ export function ManagePuzzlesModal({
 
           <ScrollView style={styles.scroll} contentContainerStyle={styles.body} nestedScrollEnabled>
             <AppText variant="body-sm" tone="secondary">
-              Activa los cubos que quieras usar. Desactivar un cubo lo oculta de tu lista sin borrar
-              sus tiempos ni métricas.
+              Activa o desactiva cubos. Al ocultar uno, sus tiempos se conservan.
             </AppText>
 
             {error ? (

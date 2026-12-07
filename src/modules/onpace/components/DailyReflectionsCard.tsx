@@ -36,7 +36,7 @@ function ReflectionFieldInput({
           {field.name}
         </AppText>
         <AppText variant="body-sm" tone={serverContent.trim() ? 'primary' : 'tertiary'}>
-          {serverContent.trim() || 'Sin registro este día.'}
+          {serverContent.trim() || 'Sin notas este día.'}
         </AppText>
       </View>
     );
@@ -63,7 +63,7 @@ function ReflectionFieldInput({
       <TextField
         label={field.name}
         hideLabel
-        placeholder="Escribe libremente sobre tu día..."
+        placeholder="Escribe sobre tu día..."
         value={autosave.value}
         onChangeText={autosave.onChangeText}
         onBlur={autosave.onBlur}
@@ -114,7 +114,7 @@ export function DailyReflectionsCard({
 
       {fields.length === 0 ? (
         <AppText variant="body-sm" tone="tertiary">
-          No hay campos de reflexión activos. Puedes crear uno en Hábitos y campos.
+          Sin campos de reflexión activos. Créalos en Hábitos y campos.
         </AppText>
       ) : (
         <View style={styles.fieldsList}>
