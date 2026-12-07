@@ -1,6 +1,6 @@
 # Essenshell: estado de la definición
 
-Última actualización: 6 de diciembre de 2026
+Última actualización: 7 de diciembre de 2026
 
 > **Convención de este documento:** Es la fuente única de verdad entre producto (Gemini Notebook) e implementación (Antigravity). Está organizado en bloques independientes: **Parte I (Núcleo y App General)** y un bloque auto-contenido por cada **Módulo**, cada uno con sus propias decisiones, pendientes, descartados y su propia **Bitácora**. Al agregar un módulo futuro o cerrar una etapa técnica, se actualiza únicamente su bloque correspondiente sin mezclar bitácoras.
 
@@ -349,6 +349,7 @@
 - **Vista del cubo seleccionado:** pantalla limpia sin pestañas internas con tarjetas de `PB` y `Ao5`, botón **Tomar tiempo**, últimos **5** tiempos con borrado confirmado y acceso a **Ver historial completo**. CONFIRMADO
 - **Vista de cronómetro continuo:** *scramble* con opción de regenerar antes de iniciar, controles táctiles (mantener presionado → soltar para iniciar; tocar para detener) y teclado (`Space` con `event.repeat` ignorado y `preventDefault()` → soltar para iniciar; tecla para detener) en modal a pantalla completa, más **Guardar** / **Descartar** directos y **Volver al cubo**. CONFIRMADO
 - **Vista de Historial completo:** resume `PB`, `Ao5` y `Mo3`, y lista los tiempos guardados con *scramble* y borrado confirmado. CONFIRMADO
+- **Guía de OnCube (`?` flotante):** botón flotante de ayuda visible en lista de cubos, vista del cubo e historial completo (oculto durante la toma) que abre un modal/hoja scrolleable (`GlossaryModal`) explicando con lenguaje claro para cualquier usuario las métricas (`PB`, `Ao5`, `Mo3`), la notación de *scramble* (`U`, `D`, `L`, `R`, `F`, `B` y giros `R`, `R'`, `R2`) y el uso del cronómetro. CONFIRMADO
 
 ## 4. Arquitectura técnica, pendientes y descartados de `OnCube`
 
@@ -368,6 +369,7 @@
 - 2026-12-06 · Notebook · Cierre de Etapas 1 a 6 (Descubrimiento, Definición, Investigación, Definición funcional, UX/UI y Diseño técnico) y aprobación del plan en 6 subfases de `OnCube` (`oncube`): `3x3` y `2x2` activables sin pérdida de datos, *scrambles* algorítmicos guardados, cronómetro local continuo sin inspección de 15 s, `PB` + `Ao5` en vista de cubo, `Mo3` solo en historial completo, último tiempo de cubos activos en Inicio, esquema `oncube_*` con RLS y `performance.now()` + `rAF` · Establecer un cronómetro personal limpio, rápido y escalable dentro de Essenshell sin anuncios ni fricción · CONFIRMADO
 - 2026-12-06 · Antigravity · Subfase 1 de `OnCube` completada: migración `20261206020000_add_oncube_schema.sql` aplicada en Supabase con `0` advertencias en `supabase db advisors --remote` (`oncube_puzzles`, `oncube_user_puzzles`, `oncube_solves` y RPCs `oncube_seed_defaults`, `oncube_get_home_summary`, `oncube_get_puzzle_overview`, `oncube_get_puzzle_stats`) · Establecer la base relacional y de seguridad multiusuario antes de la lógica pura y la UI · CONFIRMADO
 - 2026-12-06 · Antigravity · Implementación completa del MVP de `OnCube` (Subfases 2 a 6): motor puro con generador de scrambles por ejes (`3x3` y `2x2`), cálculos `PB`/`Ao5`/`Mo3`, formateo y resumen en Inicio cubiertos con Jest (12 suites / 84 pruebas), ícono oficial importado en `assets/brand/modules/oncube-icon.svg` (`OnCubeIcon.tsx`), repositorio `oncubeRepository.ts` + registro en `src/modules/registry.ts`, UI responsive completa (`OnCubeScreen`, `ManagePuzzlesModal`, `PuzzleDetailView`, `FullHistoryView`, `ConfirmDeleteModal`) y cronómetro continuo local a pantalla completa (`TimerModal` con `performance.now()` + `rAF`, táctil y teclado `Space`), desplegado en Vercel y EAS Update OTA (`production`) · MVP de OnCube completado de punta a punta · CONFIRMADO
+- 2026-12-07 · Antigravity · Refinamientos UX de `OnCube` en Web y Android: captura de `Space` en fase `capture` + `blur()` inicial en `TimerModal.tsx` (evitando activar "Volver al cubo" en el primer intento en Web), botón flotante `?` con modal **Guía de OnCube** (`GlossaryModal.tsx`) explicando `PB`, `Ao5`, `Mo3`, notación de *scramble* y uso del cronómetro en lenguaje accesible, etiqueta clara `Últimos 5 sin mejor ni peor` y corrección de `ScrollView` nativo en Android (`GlossaryModal` y `ManagePuzzlesModal`), desplegado en Vercel y EAS Update OTA (`production`) · Pulir la experiencia en pruebas reales y hacer comprensible la terminología para cualquier usuario · CONFIRMADO
 
 ---
 
