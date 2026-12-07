@@ -3,8 +3,10 @@ import { getAllModules, getModuleById, MODULE_REGISTRY } from '@/modules/registr
 describe('module registry', () => {
   it('registers production modules with unique identifiers and routes', () => {
     const modules = getAllModules();
-    expect(modules.length).toBeGreaterThanOrEqual(1);
+    expect(modules.length).toBeGreaterThanOrEqual(3);
     expect(getModuleById('ontrack')).toBeDefined();
+    expect(getModuleById('onpace')).toBeDefined();
+    expect(getModuleById('oncube')).toBeDefined();
 
     const ids = modules.map((item) => item.id);
     const routes = modules.map((item) => item.route);

@@ -326,7 +326,52 @@
 
 ---
 
-# PARTE IV · Plantilla para futuros módulos (`# PARTE N · Módulo N: <Nombre>`)
+# PARTE IV · Módulo 3: `OnCube` (Cronómetro de cubos de Rubik)
+
+## 1. Identidad e integración con el Shell
+
+- **Nombre e ID del módulo:** `OnCube` (ID técnico: `oncube`). CONFIRMADO
+- **Descripción corta en gestión de módulos:** *"Cronómetro, scrambles y tiempos de cubo Rubik"*. CONFIRMADO
+- **Propósito:** centralizar la práctica personal de cubos de Rubik dentro de Essenshell con generación algorítmica de *scrambles*, cronómetro local preciso y métricas estándar (`PB`, `Ao5`) sin anuncios, cuentas externas ni fricción. CONFIRMADO
+- **Ícono del módulo (`oncube-icon.svg`):** importado en `assets/brand/modules/oncube-icon.svg` y renderizado mediante `src/modules/oncube/OnCubeIcon.tsx` con `react-native-svg` y `currentColor` (`20 px` en navegación, `24 px` en tarjeta de Inicio). CONFIRMADO
+- **Resumen en tarjeta de Inicio (expuesto por interfaz pública):** muestra el último tiempo registrado entre los cubos activos del usuario con su cubo y referencia temporal relativa (ej. `3x3 · 21.45 s · hace 3 días`, o `Sin tiempos aún` cuando no hay registros). CONFIRMADO
+
+## 2. Reglas de negocio y modelo conceptual
+
+- **Puzzles soportados en MVP:** `3x3` y `2x2` precargados y activables/desactivables individualmente por usuario (sembrado inicial idempotente), con arquitectura escalable para agregar nuevos puzzles en el futuro sin perder datos históricos al desactivar. CONFIRMADO
+- **Ejecución local y persistencia en nube:** cronómetro 100 % local de alta precisión (`performance.now()` + `requestAnimationFrame`), sin cuenta regresiva obligatoria de inspección de 15 s; el usuario inicia cuando termina de mezclar y solo envía a Supabase al confirmar **Guardar** (si pulsa **Descartar** no persiste nada). CONFIRMADO
+- **Flujo continuo de sesión:** tanto **Guardar** como **Descartar** dejan al usuario listo en la vista de cronómetro con un nuevo *scramble* para el siguiente intento hasta pulsar **Volver al cubo**, con opción de regenerar el *scramble* actual antes de iniciar. CONFIRMADO
+- **Métricas estándar (sin penalizaciones `+2` / `DNF`):** `PB` (mejor tiempo) y `Ao5` (promedio de los últimos 5 descartando mejor y peor) en la vista del cubo; `Mo3` (promedio simple de los últimos 3) reservado solo para el **Historial completo**. Cada registro guarda el *scramble* utilizado y permite eliminarse previa confirmación. CONFIRMADO
+
+## 3. Pantallas, flujos e interacciones (Mobile + Web)
+
+- **Lista de cubos activos:** muestra los cubos activos (`3x3`, `2x2`) con `PB` y último tiempo, o estado vacío tranquilo; acceso **Cubos** en cabecera (`≥ 600 px`) o menú `⋯` (`< 600 px`). CONFIRMADO
+- **Vista del cubo seleccionado:** pantalla limpia sin pestañas internas con tarjetas de `PB` y `Ao5`, botón **Tomar tiempo**, últimos **5** tiempos con borrado confirmado y acceso a **Ver historial completo**. CONFIRMADO
+- **Vista de cronómetro continuo:** *scramble* con opción de regenerar antes de iniciar, controles táctiles (mantener presionado → soltar para iniciar; tocar para detener) y teclado (`Space` con `event.repeat` ignorado y `preventDefault()` → soltar para iniciar; tecla para detener) en modal a pantalla completa, más **Guardar** / **Descartar** directos y **Volver al cubo**. CONFIRMADO
+- **Vista de Historial completo:** resume `PB`, `Ao5` y `Mo3`, y lista los tiempos guardados con *scramble* y borrado confirmado. CONFIRMADO
+
+## 4. Arquitectura técnica, pendientes y descartados de `OnCube`
+
+- **Arquitectura técnica aprobada (Etapa 6):**
+  1. **Base de datos y RLS (`supabase/migrations/20261206020000_add_oncube_schema.sql` — APLICADA):** tablas `oncube_puzzles` (`id text primary key` con seed idempotente de `'3x3'` y `'2x2'`, RLS `SELECT` para `authenticated`), `oncube_user_puzzles` (PK compuesta `(user_id, puzzle_id)`, índices en `(puzzle_id)` y `(user_id, enabled, position)`, trigger `updated_at` y RLS InitPlan) y `oncube_solves` (`duration_ms` en `(0, 86400000]`, `scramble` hasta 1000 caracteres, permisos `SELECT`/`INSERT`/`DELETE` para `authenticated`, índices para historial, resumen de Inicio, `PB` y FK, RLS InitPlan), junto con las RPCs `oncube_seed_defaults()`, `oncube_get_home_summary()` (filtrado por cubos activos), `oncube_get_puzzle_overview()` y `oncube_get_puzzle_stats(p_puzzle_id)`, verificadas con `0` advertencias en `supabase db advisors --remote`. CONFIRMADO
+  2. **Motor puro y cronómetro:** generador de *scrambles* por ejes (`3x3` en 20 movimientos sin redundancias de cara ni eje; `2x2` en 9–10 movimientos sobre `U`, `R`, `F`) con `rng` inyectable, cálculos `PB`/`Ao5`/`Mo3` y formateo probados con Jest; medición local con `performance.now()` + `requestAnimationFrame` y reintento seguro ante fallo de red al guardar. CONFIRMADO
+- **Pendientes:**
+  - Ninguno técnico inmediato (ajustes menores tras uso real en Web y APK).
+- **Descartado en `OnCube`:**
+  - Penalizaciones `+2` y `DNF`.
+  - Cuenta regresiva obligatoria de inspección de 15 s.
+  - Cubos adicionales de entrada (`4x4`, `5x5`, `Pyraminx`, etc.) y `expo-keep-awake` en el MVP.
+  - Modo offline general.
+
+## 5. Bitácora · Módulo `OnCube`
+
+- 2026-12-06 · Notebook · Cierre de Etapas 1 a 6 (Descubrimiento, Definición, Investigación, Definición funcional, UX/UI y Diseño técnico) y aprobación del plan en 6 subfases de `OnCube` (`oncube`): `3x3` y `2x2` activables sin pérdida de datos, *scrambles* algorítmicos guardados, cronómetro local continuo sin inspección de 15 s, `PB` + `Ao5` en vista de cubo, `Mo3` solo en historial completo, último tiempo de cubos activos en Inicio, esquema `oncube_*` con RLS y `performance.now()` + `rAF` · Establecer un cronómetro personal limpio, rápido y escalable dentro de Essenshell sin anuncios ni fricción · CONFIRMADO
+- 2026-12-06 · Antigravity · Subfase 1 de `OnCube` completada: migración `20261206020000_add_oncube_schema.sql` aplicada en Supabase con `0` advertencias en `supabase db advisors --remote` (`oncube_puzzles`, `oncube_user_puzzles`, `oncube_solves` y RPCs `oncube_seed_defaults`, `oncube_get_home_summary`, `oncube_get_puzzle_overview`, `oncube_get_puzzle_stats`) · Establecer la base relacional y de seguridad multiusuario antes de la lógica pura y la UI · CONFIRMADO
+- 2026-12-06 · Antigravity · Implementación completa del MVP de `OnCube` (Subfases 2 a 6): motor puro con generador de scrambles por ejes (`3x3` y `2x2`), cálculos `PB`/`Ao5`/`Mo3`, formateo y resumen en Inicio cubiertos con Jest (12 suites / 84 pruebas), ícono oficial importado en `assets/brand/modules/oncube-icon.svg` (`OnCubeIcon.tsx`), repositorio `oncubeRepository.ts` + registro en `src/modules/registry.ts`, UI responsive completa (`OnCubeScreen`, `ManagePuzzlesModal`, `PuzzleDetailView`, `FullHistoryView`, `ConfirmDeleteModal`) y cronómetro continuo local a pantalla completa (`TimerModal` con `performance.now()` + `rAF`, táctil y teclado `Space`), desplegado en Vercel y EAS Update OTA (`production`) · MVP de OnCube completado de punta a punta · CONFIRMADO
+
+---
+
+# PARTE V · Plantilla para futuros módulos (`# PARTE N · Módulo N: <Nombre>`)
 
 > Cuando se inicie el diseño de un nuevo módulo en Gemini Notebook, copiar esta estructura al final del archivo antes de este bloque:
 > - `## 1. Identidad e integración con el Shell`
