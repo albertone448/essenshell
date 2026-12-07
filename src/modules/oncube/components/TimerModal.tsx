@@ -123,17 +123,25 @@ export function TimerModal({
       setLastSavedLabel(savedLabel);
       setScramble(generateScramble(puzzleId));
       setPhaseSynced('idle');
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const activeEl = document.activeElement as HTMLElement | null;
+        activeEl?.blur?.();
+      }
     },
     [puzzleId, setPhaseSynced],
   );
 
-  // Reset session state whenever the modal opens for a puzzle.
+  // Reset session state whenever the modal opens for a puzzle and clear initial button focus on web.
   useEffect(() => {
     if (!visible) {
       return;
     }
     const timer = setTimeout(() => {
       resetForNextAttempt(null);
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const activeEl = document.activeElement as HTMLElement | null;
+        activeEl?.blur?.();
+      }
     }, 0);
     return () => clearTimeout(timer);
   }, [visible, puzzleId, resetForNextAttempt]);
@@ -203,7 +211,7 @@ export function TimerModal({
     }
   }, [handleStartFromHold]);
 
-  // Web keyboard controls: hold Space -> release to start -> any non-modifier key to stop.
+  // Web keyboard controls in capture phase so Space never triggers focused buttons (e.g. Back).
   useEffect(() => {
     if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') {
       return;
@@ -218,22 +226,29 @@ export function TimerModal({
           return;
         }
         event.preventDefault();
+        event.stopPropagation();
         handleStopRunning();
         return;
       }
 
       if (event.key === 'Escape' && (current === 'idle' || current === 'stopped')) {
         event.preventDefault();
+        event.stopPropagation();
         handleClose();
         return;
       }
 
       if (isSpace && (current === 'idle' || current === 'holding')) {
         event.preventDefault();
+        event.stopPropagation();
         if (event.repeat) {
           return;
         }
         if (current === 'idle') {
+          if (typeof document !== 'undefined') {
+            const activeEl = document.activeElement as HTMLElement | null;
+            activeEl?.blur?.();
+          }
           handleEnterHold();
         }
       }
@@ -244,20 +259,25 @@ export function TimerModal({
 
       if (ignoreNextReleaseRef.current) {
         ignoreNextReleaseRef.current = false;
+        if (isSpace) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
         return;
       }
 
       if (isSpace && phaseRef.current === 'holding') {
         event.preventDefault();
+        event.stopPropagation();
         handleStartFromHold();
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
     };
   }, [visible, handleClose, handleEnterHold, handleStartFromHold, handleStopRunning]);
 
@@ -266,6 +286,10 @@ export function TimerModal({
       return;
     }
     setScramble(generateScramble(puzzleId));
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const activeEl = document.activeElement as HTMLElement | null;
+      activeEl?.blur?.();
+    }
   };
 
   const handleSave = async () => {
