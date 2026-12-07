@@ -77,7 +77,7 @@ export function ListView({
         ) : (
           <EmptyState
             title="Todo al día"
-            description="No tienes tareas ni eventos pendientes. Crea uno nuevo cuando lo necesites."
+            description="No tienes pendientes."
             icon={
               <CheckCircle2
                 size={tokens.icon.size.lg}

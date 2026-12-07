@@ -168,7 +168,7 @@ export function RecurringManagerModal({
             {series.length === 0 ? (
               <EmptyState
                 title="Sin series recurrentes"
-                description="Cuando crees una tarea o evento con repetición, aparecerá aquí para editarlo o detenerlo."
+                description="Las tareas y eventos con repetición aparecerán aquí."
                 icon={
                   <Repeat
                     size={tokens.icon.size.lg}

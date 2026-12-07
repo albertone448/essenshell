@@ -211,7 +211,7 @@ export function OnCubeScreen() {
         <View style={styles.headerCopy}>
           <AppText variant="title-1">OnCube</AppText>
           <AppText variant="body-sm" tone="secondary">
-            Elige un cubo para ver tus métricas o iniciar una sesión.
+            Tus cubos activos
           </AppText>
         </View>
 
@@ -271,8 +271,8 @@ export function OnCubeScreen() {
         </View>
       ) : overview.length === 0 ? (
         <EmptyState
-          title="No tienes cubos activos"
-          description="Activa los cubos que quieras usar. Tus tiempos guardados se conservan intactos."
+          title="Sin cubos activos"
+          description="Activa los cubos que quieras ver aquí. Tus tiempos se conservan."
           icon={<OnCubeIcon size={tokens.icon.size.lg} color={colors['brand-text']} />}
           actionLabel="Gestionar cubos"
           onAction={() => setManageOpen(true)}

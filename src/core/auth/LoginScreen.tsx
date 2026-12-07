@@ -59,16 +59,16 @@ export function LoginScreen() {
 
         <SurfaceCard style={styles.card}>
           <View style={styles.heading}>
-            <AppText variant="title-1">Bienvenido de vuelta</AppText>
+            <AppText variant="title-1">Bienvenido</AppText>
             <AppText variant="body-sm" tone="secondary">
-              Entra para ver tu espacio.
+              Inicia sesión en tu cuenta.
             </AppText>
           </View>
 
           <View style={styles.fields}>
             <TextField
               label="Correo o usuario"
-              placeholder="albertone"
+              placeholder="usuario o correo@ejemplo.com"
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="username"

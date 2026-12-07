@@ -173,7 +173,7 @@ export function OnPaceScreen() {
             ) : null}
           </View>
           <AppText variant="body-sm" tone="secondary">
-            Hábitos con intención, pulso diario y registro mensual
+            Hábitos diarios y registro mensual
           </AppText>
         </View>
 

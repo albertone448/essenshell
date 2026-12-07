@@ -514,7 +514,7 @@ export function ItemFormModal({
 
                 {customRRuleOpen ? (
                   <TextField
-                    label="Regla RRULE (RFC 5545)"
+                    label="Regla de repetición (RRULE)"
                     placeholder="FREQ=WEEKLY;BYDAY=MO,WE,FR"
                     autoCapitalize="characters"
                     autoCorrect={false}
@@ -537,7 +537,7 @@ export function ItemFormModal({
 
             <TextField
               label="Notas (opcional)"
-              placeholder="Detalles adicionales en texto plano..."
+              placeholder="Añade notas o detalles..."
               value={notes}
               onChangeText={setNotes}
               multiline

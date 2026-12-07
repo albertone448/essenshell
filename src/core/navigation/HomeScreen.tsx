@@ -78,8 +78,8 @@ export function HomeScreen() {
             </View>
             <AppText variant="body-sm" tone="secondary">
               {seasonalGreeting
-                ? `${seasonalGreeting} · Tus módulos activos, en el orden que elegiste.`
-                : 'Tus módulos activos, en el orden que elegiste.'}
+                ? `${seasonalGreeting} · Tus módulos activos`
+                : 'Tus módulos activos'}
             </AppText>
           </View>
 
@@ -99,8 +99,8 @@ export function HomeScreen() {
 
         {activeModules.length === 0 ? (
           <EmptyState
-            title="Todavía no tienes módulos activos"
-            description="Activa los que quieras usar. Puedes cambiarlos cuando quieras."
+            title="Sin módulos activos"
+            description="Activa los módulos que quieras ver aquí."
             icon={
               <LayoutGrid
                 size={tokens.icon.size.lg}
@@ -218,7 +218,7 @@ export function HomeScreen() {
                           ]}
                         >
                           <AppText variant="body-sm" tone="tertiary">
-                            Resumen del módulo (más adelante)
+                            Sin resumen disponible
                           </AppText>
                         </View>
                       );
