@@ -112,7 +112,7 @@ export function FullHistoryView({
             {ao5Ms !== null ? formatDurationMs(ao5Ms, { unit: true }) : '—'}
           </AppText>
           <AppText variant="caption" tone="secondary">
-            {ao5Ms !== null ? 'Últimos 5 (sin ext.)' : 'Requiere 5 tiempos'}
+            {ao5Ms !== null ? 'Últimos 5 sin mejor ni peor' : 'Requiere 5 tiempos'}
           </AppText>
         </SurfaceCard>
 

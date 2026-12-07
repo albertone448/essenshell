@@ -1,17 +1,20 @@
-import { ChevronRight, MoreHorizontal, SlidersHorizontal } from 'lucide-react-native';
+import { ChevronRight, HelpCircle, MoreHorizontal, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   useWindowDimensions,
   View,
+  type ViewStyle,
 } from 'react-native';
 
 import { tokens, useTheme } from '@/core/theme';
 import { ConfirmDeleteModal } from '@/modules/oncube/components/ConfirmDeleteModal';
 import { FullHistoryView } from '@/modules/oncube/components/FullHistoryView';
+import { GlossaryModal } from '@/modules/oncube/components/GlossaryModal';
 import { ManagePuzzlesModal } from '@/modules/oncube/components/ManagePuzzlesModal';
 import { PuzzleDetailView } from '@/modules/oncube/components/PuzzleDetailView';
 import { TimerModal } from '@/modules/oncube/components/TimerModal';
@@ -56,6 +59,7 @@ export function OnCubeScreen() {
   const [solveToDelete, setSolveToDelete] = useState<OnCubeSolve | null>(null);
   const [deletingSolve, setDeletingSolve] = useState(false);
   const [timerOpen, setTimerOpen] = useState(false);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
 
   const handleOpenPuzzle = (puzzleId: string) => {
     setSelectedPuzzleId(puzzleId);
@@ -82,9 +86,46 @@ export function OnCubeScreen() {
     }
   };
 
+  const floatingHelpStyle: ViewStyle =
+    Platform.OS === 'web'
+      ? ({
+          position: 'fixed',
+          right: tokens.space['6'],
+          bottom: isCompact ? tokens.layout.bottomBarHeight + tokens.space['4'] : tokens.space['6'],
+          zIndex: 30,
+        } as unknown as ViewStyle)
+      : {
+          position: 'absolute',
+          right: tokens.space['0'],
+          bottom: tokens.space['2'],
+          zIndex: 30,
+        };
+
+  const floatingHelpButton = !timerOpen ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Abrir guía y glosario de OnCube"
+      onPress={() => setGlossaryOpen(true)}
+      style={({ pressed }) => [
+        styles.helpFab,
+        floatingHelpStyle,
+        {
+          backgroundColor: pressed ? colors['brand-subtle'] : colors['surface-raised'],
+          borderColor: colors['border-subtle'],
+        },
+      ]}
+    >
+      <HelpCircle
+        size={tokens.icon.size.lg}
+        strokeWidth={tokens.icon.strokeWidth}
+        color={colors['brand-text']}
+      />
+    </Pressable>
+  ) : null;
+
   if (selectedPuzzle && subView === 'history') {
     return (
-      <>
+      <View style={styles.screenRoot}>
         <FullHistoryView
           puzzle={selectedPuzzle}
           stats={puzzleStats}
@@ -103,6 +144,10 @@ export function OnCubeScreen() {
           onRequestDeleteSolve={setSolveToDelete}
         />
 
+        {floatingHelpButton}
+
+        <GlossaryModal visible={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
+
         <ConfirmDeleteModal
           solve={solveToDelete}
           deleting={deletingSolve}
@@ -111,13 +156,13 @@ export function OnCubeScreen() {
             void handleConfirmDelete();
           }}
         />
-      </>
+      </View>
     );
   }
 
   if (selectedPuzzle && subView === 'detail') {
     return (
-      <>
+      <View style={styles.screenRoot}>
         <PuzzleDetailView
           puzzle={selectedPuzzle}
           stats={puzzleStats}
@@ -132,6 +177,10 @@ export function OnCubeScreen() {
           onOpenHistory={() => setSubView('history')}
           onRequestDeleteSolve={setSolveToDelete}
         />
+
+        {floatingHelpButton}
+
+        <GlossaryModal visible={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
 
         <TimerModal
           visible={timerOpen}
@@ -151,12 +200,12 @@ export function OnCubeScreen() {
             void handleConfirmDelete();
           }}
         />
-      </>
+      </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.screenRoot, styles.container]}>
       {/* Module header */}
       <View style={styles.header}>
         <View style={styles.headerCopy}>
@@ -342,6 +391,10 @@ export function OnCubeScreen() {
         </Pressable>
       </Modal>
 
+      {floatingHelpButton}
+
+      <GlossaryModal visible={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
+
       <ManagePuzzlesModal
         visible={manageOpen}
         puzzles={manageablePuzzles}
@@ -353,8 +406,25 @@ export function OnCubeScreen() {
 }
 
 const styles = StyleSheet.create({
+  screenRoot: {
+    flex: 1,
+    paddingBottom: tokens.layout.minTouchTarget + tokens.space['5'],
+  },
   container: {
     gap: tokens.space['5'],
+  },
+  helpFab: {
+    width: tokens.layout.minTouchTarget,
+    height: tokens.layout.minTouchTarget,
+    borderRadius: tokens.radius.full,
+    borderWidth: tokens.border.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: tokens.shadow.md.color,
+    shadowOffset: { width: tokens.shadow.md.x, height: tokens.shadow.md.y },
+    shadowOpacity: 1,
+    shadowRadius: tokens.shadow.md.blur,
+    elevation: tokens.shadow.md.elevation,
   },
   header: {
     flexDirection: 'row',
