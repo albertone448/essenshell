@@ -78,13 +78,13 @@ export function HomeScreen() {
             </View>
             <AppText variant="body-sm" tone="secondary">
               {seasonalGreeting
-                ? `${seasonalGreeting} · Tus módulos activos`
-                : 'Tus módulos activos'}
+                ? `${seasonalGreeting} · Tus miniapps activas`
+                : 'Tus miniapps activas'}
             </AppText>
           </View>
 
           <Button
-            label="Gestionar módulos"
+            label="Gestionar miniapps"
             variant="secondary"
             icon={
               <SlidersHorizontal
@@ -99,8 +99,8 @@ export function HomeScreen() {
 
         {activeModules.length === 0 ? (
           <EmptyState
-            title="Sin módulos activos"
-            description="Activa los módulos que quieras ver aquí."
+            title="Sin miniapps activas"
+            description="Activa las miniapps que quieras ver aquí."
             icon={
               <LayoutGrid
                 size={tokens.icon.size.lg}
@@ -108,7 +108,7 @@ export function HomeScreen() {
                 color={colors['brand-text']}
               />
             }
-            actionLabel="Activar módulos"
+            actionLabel="Activar miniapps"
             onAction={() => router.push('/settings/modules')}
           />
         ) : (

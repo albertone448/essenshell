@@ -144,7 +144,7 @@ export function ModulesProvider({ children }: PropsWithChildren) {
         .upsert(rows, { onConflict: 'user_id,module_id' });
 
       if (error) {
-        return { error: 'No pudimos guardar el estado de tus módulos.' };
+        return { error: 'No pudimos guardar el estado de tus miniapps.' };
       }
 
       return { error: null };
