@@ -10,6 +10,8 @@ export interface PulseDataPoint {
   dayNumber: number; // 1..31
   isoDate: string;
   count: number;
+  /** Number of habits active on this day (real daily ceiling). */
+  activeHabitsCount: number;
   isFuture: boolean;
 }
 
@@ -17,6 +19,8 @@ export interface PulseSeries {
   points: PulseDataPoint[];
   /** Absolute Y-axis ceiling (>= max(visibleHabitsCount, highestLoggedDay, 1)). */
   maxCount: number;
+  /** True when the daily active-habit ceiling changes at least once during the month. */
+  hasVariableCeiling: boolean;
 }
 
 /**
@@ -42,39 +46,58 @@ export function buildMonthlyPulseSeries(params: {
     countByDate.set(log.log_date, (countByDate.get(log.log_date) ?? 0) + 1);
   }
 
+  const hasPeriods = Boolean(params.periodsByHabit && params.periodsByHabit.size > 0);
+  const fallbackCeiling = Math.max(params.visibleHabitsCount, 0);
+
   let peak = 1;
-  if (params.periodsByHabit && params.periodsByHabit.size > 0) {
-    for (const isoDate of days) {
+  let minCeiling: number | null = null;
+  let maxCeiling: number | null = null;
+
+  const points: PulseDataPoint[] = days.map((isoDate, dayIndex) => {
+    const isFuture = isCurrentMonth && isoDate > params.todayIso;
+    const count = isFuture ? 0 : (countByDate.get(isoDate) ?? 0);
+
+    let activeHabitsCount = fallbackCeiling;
+    if (hasPeriods && params.periodsByHabit) {
       let activeThatDay = 0;
       for (const periods of params.periodsByHabit.values()) {
         if (isHabitActiveOnDate(periods, isoDate)) {
           activeThatDay += 1;
         }
       }
-      if (activeThatDay > peak) {
-        peak = activeThatDay;
-      }
+      activeHabitsCount = activeThatDay;
     }
-  } else {
-    peak = Math.max(params.visibleHabitsCount, 1);
-  }
-  const points: PulseDataPoint[] = days.map((isoDate, dayIndex) => {
-    const isFuture = isCurrentMonth && isoDate > params.todayIso;
-    const count = isFuture ? 0 : (countByDate.get(isoDate) ?? 0);
+
+    if (activeHabitsCount > peak) {
+      peak = activeHabitsCount;
+    }
     if (count > peak) {
       peak = count;
     }
+
+    if (minCeiling === null || activeHabitsCount < minCeiling) {
+      minCeiling = activeHabitsCount;
+    }
+    if (maxCeiling === null || activeHabitsCount > maxCeiling) {
+      maxCeiling = activeHabitsCount;
+    }
+
     return {
       dayIndex,
       dayNumber: dayIndex + 1,
       isoDate,
       count,
+      activeHabitsCount,
       isFuture,
     };
   });
 
+  const hasVariableCeiling =
+    minCeiling !== null && maxCeiling !== null && minCeiling !== maxCeiling;
+
   return {
     points,
     maxCount: peak,
+    hasVariableCeiling,
   };
 }

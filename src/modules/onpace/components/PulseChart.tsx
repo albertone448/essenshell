@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line, Polygon, Polyline } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Polygon, Polyline } from 'react-native-svg';
 
 import { tokens, useTheme } from '@/core/theme';
 import { type PulseSeries } from '@/modules/onpace/utils/pulseUtils';
@@ -64,6 +64,21 @@ export function PulseChart({ series, gridWidth, height = PULSE_CHART_HEIGHT }: P
       ? `${coords[0].x.toFixed(1)},${baseY.toFixed(1)} ${polylineStr} ${coords[coords.length - 1].x.toFixed(1)},${baseY.toFixed(1)}`
       : '';
 
+  // Subtle step path showing each day's real active-habit ceiling only when it varies mid-month.
+  const ceilingStepPath = series.hasVariableCeiling
+    ? series.points
+        .map((pt, index) => {
+          const xLeft = index * colWidth;
+          const xRight = (index + 1) * colWidth;
+          const y = toY(pt.activeHabitsCount);
+          if (index === 0) {
+            return `M ${xLeft.toFixed(1)} ${y.toFixed(1)} L ${xRight.toFixed(1)} ${y.toFixed(1)}`;
+          }
+          return `L ${xLeft.toFixed(1)} ${y.toFixed(1)} L ${xRight.toFixed(1)} ${y.toFixed(1)}`;
+        })
+        .join(' ')
+    : '';
+
   return (
     <View style={[styles.container, { width: gridWidth, height }]}>
       <Svg width={gridWidth} height={height}>
@@ -85,6 +100,18 @@ export function PulseChart({ series, gridWidth, height = PULSE_CHART_HEIGHT }: P
             />
           );
         })}
+
+        {/* Subtle stepped ceiling line when daily active-habit count varies across the month */}
+        {ceilingStepPath ? (
+          <Path
+            d={ceilingStepPath}
+            fill="none"
+            stroke={colors['border-strong']}
+            strokeWidth={1.25}
+            strokeOpacity={0.55}
+            strokeDasharray="4,3"
+          />
+        ) : null}
 
         {/* Soft area fill under the pulse line */}
         {areaPolygonStr ? (

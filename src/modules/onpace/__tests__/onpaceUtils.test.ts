@@ -252,4 +252,39 @@ describe('onpace goalUtils & summaryUtils', () => {
     expect(monthlyText).toContain('• Álbumes: 4/3 (+1)');
     expect(monthlyText).toContain('• Lecturas: 2 entradas');
   });
+
+  it('tracks daily active-habit ceiling and flags variable ceilings across a month', () => {
+    const stablePeriods = new Map([
+      ['h1', [{ started_on: '2026-11-01', ended_on: null }]],
+      ['h2', [{ started_on: '2026-11-01', ended_on: null }]],
+    ]);
+    const stableSeries = buildMonthlyPulseSeries({
+      monthStartIso: '2026-12-01',
+      todayIso: '2026-12-10',
+      logs: [],
+      visibleHabitsCount: 2,
+      periodsByHabit: stablePeriods,
+    });
+    expect(stableSeries.hasVariableCeiling).toBe(false);
+    expect(stableSeries.points[0].activeHabitsCount).toBe(2);
+    expect(stableSeries.points[15].activeHabitsCount).toBe(2);
+
+    const variablePeriods = new Map([
+      ['h1', [{ started_on: '2026-11-01', ended_on: null }]],
+      ['h2', [{ started_on: '2026-11-01', ended_on: '2026-12-06' }]],
+    ]);
+    const variableSeries = buildMonthlyPulseSeries({
+      monthStartIso: '2026-12-01',
+      todayIso: '2026-12-10',
+      logs: [],
+      visibleHabitsCount: 2,
+      periodsByHabit: variablePeriods,
+    });
+    expect(variableSeries.hasVariableCeiling).toBe(true);
+    expect(variableSeries.maxCount).toBe(2);
+    // Dec 5 (index 4): both active -> ceiling 2
+    expect(variableSeries.points[4].activeHabitsCount).toBe(2);
+    // Dec 6 (index 5): h2 archived -> ceiling drops to 1
+    expect(variableSeries.points[5].activeHabitsCount).toBe(1);
+  });
 });
