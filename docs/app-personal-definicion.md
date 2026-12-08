@@ -1,6 +1,6 @@
 # Essenshell: estado de la definición
 
-Última actualización: 7 de diciembre de 2026
+Última actualización: 8 de diciembre de 2026
 
 > **Convención de este documento:** Es la fuente única de verdad entre producto (Gemini Notebook) e implementación (Antigravity). Está organizado en bloques independientes: **Parte I (Núcleo y App General)** y un bloque auto-contenido por cada **Módulo**, cada uno con sus propias decisiones, pendientes, descartados y su propia **Bitácora**. Al agregar un módulo futuro o cerrar una etapa técnica, se actualiza únicamente su bloque correspondiente sin mezclar bitácoras.
 
@@ -325,6 +325,7 @@
 - 2026-12-02 · Notebook · Carga única de registros históricos de noviembre de 2026 (`11` al `30` de noviembre) vía SQL administrativo en Supabase: 6 hábitos con vigencia desde `2026-11-11`, 43 marcas diarias, 20 hechos relevantes, mantra `Be a Goldfish` y metas mensuales (`Álbumes` 1/3 y `Lecturas` abierta) · Preservar continuidad histórica desde el inicio del cuaderno en papel sin abrir meses cerrados en la UI · CONFIRMADO
 - 2026-12-06 · Notebook · Vigencia fluctuante de hábitos en `OnPace` con efecto el mismo día al crear, archivar o reactivar, ocultando celdas en días archivados y omitiendo hábitos inactivos todo el mes · Soportar cambios reales de intención durante el mes (múltiples archivos/reactivaciones) con fidelidad día a día · CONFIRMADO
 - 2026-12-06 · Antigravity · Implementación de vigencia por tramos en `OnPace`: migración `20261206010000_add_onpace_habit_periods.sql` (`onpace_habit_periods` con intervalos semiabiertos `[started_on, ended_on)`, backfill, triggers automáticos al crear/archivar/reactivar con efecto el mismo día, `onpace_get_home_summary()` actualizado y 0 advertencias en advisors), cálculo de días vigentes por tramos en `monthUtils.ts`, `pulseUtils.ts`, `HabitMatrix.tsx` (sin cuadro en días inactivos), `TodayMobileView.tsx`, `cron-heartbeat` (`monthly_summary`) y pruebas unitarias en `onpaceUtils.test.ts` · Fidelidad día a día ante múltiples archivos y reactivaciones · CONFIRMADO
+- 2026-12-08 · Antigravity · Línea escalonada de techo diario en `PulseChart` de `OnPace` (`pulseUtils.ts`, `PulseChart.tsx` y pruebas en `onpaceUtils.test.ts`): expuestos `activeHabitsCount` por día y `hasVariableCeiling`, dibujando un trazo escalonado tenue alineado a las columnas únicamente cuando el techo de hábitos vigentes cambia durante el mes · Mostrar visualmente el techo real de cada día sin ensuciar meses estables ni introducir puntuación · CONFIRMADO
 
 ---
 
