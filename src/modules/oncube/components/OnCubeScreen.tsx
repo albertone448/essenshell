@@ -21,7 +21,8 @@ import { TimerModal } from '@/modules/oncube/components/TimerModal';
 import { useOnCubeData } from '@/modules/oncube/hooks/useOnCubeData';
 import { OnCubeIcon } from '@/modules/oncube/OnCubeIcon';
 import { type OnCubeSolve } from '@/modules/oncube/types';
-import { formatDurationMs, formatRelativeTimeEs } from '@/modules/oncube/utils/timeFormatUtils';
+import { computeAo5Ms } from '@/modules/oncube/utils/statsUtils';
+import { formatDurationMs } from '@/modules/oncube/utils/timeFormatUtils';
 import { AppText, Button, EmptyState, SurfaceCard } from '@/shared/ui';
 
 type SubView = 'list' | 'detail' | 'history';
@@ -186,6 +187,7 @@ export function OnCubeScreen() {
           visible={timerOpen}
           puzzleId={selectedPuzzle.puzzle_id}
           puzzleName={selectedPuzzle.puzzle_name}
+          ao5Ms={computeAo5Ms(solves.map((item) => item.duration_ms))}
           onClose={() => setTimerOpen(false)}
           onSaveSolve={async (durationMs, scrambleText) => {
             await saveSolve(selectedPuzzle.puzzle_id, durationMs, scrambleText);
@@ -327,19 +329,14 @@ export function OnCubeScreen() {
                   </View>
 
                   <View style={styles.puzzleStatCol}>
-                    <AppText variant="overline" tone="secondary">
-                      ÚLTIMO
+                    <AppText variant="overline" tone="brand">
+                      AO5
                     </AppText>
                     <AppText variant="body-strong" style={styles.tabular}>
-                      {puzzle.last_duration_ms !== null
-                        ? formatDurationMs(puzzle.last_duration_ms, { unit: true })
+                      {puzzle.ao5_ms !== null
+                        ? formatDurationMs(puzzle.ao5_ms, { unit: true })
                         : '—'}
                     </AppText>
-                    {puzzle.last_created_at ? (
-                      <AppText variant="caption" tone="tertiary">
-                        {formatRelativeTimeEs(puzzle.last_created_at)}
-                      </AppText>
-                    ) : null}
                   </View>
                 </View>
               </SurfaceCard>

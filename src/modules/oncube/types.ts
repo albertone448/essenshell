@@ -27,6 +27,7 @@ export interface OnCubePuzzleOverview {
   position: number;
   solve_count: number;
   pb_ms: number | null;
+  ao5_ms: number | null;
   last_duration_ms: number | null;
   last_created_at: string | null;
 }
