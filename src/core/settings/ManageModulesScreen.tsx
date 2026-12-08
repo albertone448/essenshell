@@ -99,22 +99,22 @@ export function ManageModulesScreen() {
         </View>
 
         <View style={styles.header}>
-          <AppText variant="title-1">Módulos</AppText>
+          <AppText variant="title-1">Miniapps</AppText>
           <AppText variant="body-sm" tone="secondary">
-            El orden define tu navegación. Al desactivar un módulo se ocultan sus vistas y avisos
+            El orden define tu navegación. Al desactivar una miniapp se ocultan sus vistas y avisos
             sin perder tus datos.
           </AppText>
         </View>
 
         <View style={styles.section}>
           <AppText variant="overline" tone="tertiary">
-            ACTIVOS
+            ACTIVAS
           </AppText>
 
           {activeModules.length === 0 ? (
             <SurfaceCard variant="sunken">
               <AppText variant="body-sm" tone="secondary">
-                No tienes módulos activos.
+                No tienes miniapps activas.
               </AppText>
             </SurfaceCard>
           ) : (
@@ -169,13 +169,13 @@ export function ManageModulesScreen() {
 
         <View style={styles.section}>
           <AppText variant="overline" tone="tertiary">
-            DESACTIVADOS
+            DESACTIVADAS
           </AppText>
 
           {disabledModules.length === 0 ? (
             <SurfaceCard variant="sunken">
               <AppText variant="body-sm" tone="secondary">
-                Todos los módulos están activos.
+                Todas las miniapps están activas.
               </AppText>
             </SurfaceCard>
           ) : (

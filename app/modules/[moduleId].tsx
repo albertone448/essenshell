@@ -22,11 +22,11 @@ export default function ModuleRoute() {
     return (
       <ScreenContainer edges={['top', 'left', 'right']}>
         <EmptyState
-          title="Este módulo no está activo"
+          title="Esta miniapp no está activa"
           description={
             moduleDefinition
-              ? 'Actívalo en Gestión de módulos para verlo aquí.'
-              : 'No encontramos el módulo que buscas.'
+              ? 'Actívala en Miniapps para verla aquí.'
+              : 'No encontramos la miniapp que buscas.'
           }
           icon={
             <LayoutGrid
@@ -35,7 +35,7 @@ export default function ModuleRoute() {
               color={colors['brand-text']}
             />
           }
-          actionLabel="Gestionar módulos"
+          actionLabel="Gestionar miniapps"
           onAction={() => router.push('/settings/modules')}
         />
       </ScreenContainer>

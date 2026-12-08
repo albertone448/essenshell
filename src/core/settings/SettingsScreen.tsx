@@ -110,10 +110,10 @@ export function SettingsScreen() {
 
   const activeCountLabel =
     activeModules.length === 0
-      ? 'Sin activos'
+      ? 'Sin activas'
       : activeModules.length === 1
-        ? '1 activo'
-        : `${activeModules.length} activos`;
+        ? '1 activa'
+        : `${activeModules.length} activas`;
 
   const handleLinkTelegram = async () => {
     setTelegramMessage(null);
@@ -502,7 +502,7 @@ export function SettingsScreen() {
             <>
               <View style={styles.toggleRow}>
                 <View style={styles.toggleCopy}>
-                  <AppText variant="label">Avisos de módulos por Telegram</AppText>
+                  <AppText variant="label">Avisos de miniapps por Telegram</AppText>
                   <AppText variant="body-sm" tone="secondary">
                     Activa o pausa todos los recordatorios.
                   </AppText>
@@ -512,7 +512,7 @@ export function SettingsScreen() {
                   onValueChange={(value) => void handleToggleGlobalNotifications(value)}
                   trackColor={{ false: colors['border-subtle'], true: colors.brand }}
                   thumbColor={colors['surface-raised']}
-                  accessibilityLabel="Activar avisos de módulos por Telegram"
+                  accessibilityLabel="Activar avisos de miniapps por Telegram"
                 />
               </View>
 
@@ -539,7 +539,7 @@ export function SettingsScreen() {
                     {!notificationsEnabled
                       ? 'El envío queda pausado mientras los avisos globales estén desactivados.'
                       : !ontrackModule
-                        ? 'El envío queda pausado mientras el módulo OnTrack esté desactivado.'
+                        ? 'El envío queda pausado mientras la miniapp OnTrack esté desactivada.'
                         : 'El envío queda pausado mientras OnTrack esté silenciado.'}
                   </AppText>
                 ) : null}
@@ -548,7 +548,7 @@ export function SettingsScreen() {
               {activeModules.length > 0 ? (
                 <View style={[styles.subSection, { borderTopColor: colors['border-subtle'] }]}>
                   <AppText variant="caption" tone="tertiary">
-                    SILENCIAR POR MÓDULO
+                    SILENCIAR POR MINIAPP
                   </AppText>
                   {activeModules.map((mod) => (
                     <View key={mod.definition.id} style={styles.toggleRow}>
@@ -746,7 +746,7 @@ export function SettingsScreen() {
                 strokeWidth={tokens.icon.strokeWidth}
                 color={colors['brand-text']}
               />
-              <AppText variant="title-3">Módulos</AppText>
+              <AppText variant="title-3">Miniapps</AppText>
             </View>
             <StatusBadge
               variant={activeModules.length > 0 ? 'info' : 'neutral'}
@@ -755,12 +755,12 @@ export function SettingsScreen() {
           </View>
 
           <AppText variant="body-sm" tone="secondary">
-            Activa, desactiva y ordena tus módulos.
+            Activa, desactiva y ordena tus miniapps.
           </AppText>
 
           <View style={styles.cardAction}>
             <Button
-              label="Gestionar módulos"
+              label="Gestionar miniapps"
               variant="secondary"
               onPress={() => router.push('/settings/modules')}
             />

@@ -59,9 +59,9 @@ export function OnboardingModulesScreen() {
 
         <SurfaceCard style={styles.card}>
           <View style={styles.heading}>
-            <AppText variant="title-1">¿Qué módulos quieres usar?</AppText>
+            <AppText variant="title-1">¿Qué miniapps quieres usar?</AppText>
             <AppText variant="body-sm" tone="secondary">
-              Elige los módulos que quieras activar. Podrás cambiarlos en cualquier momento desde
+              Elige las miniapps que quieras activar. Podrás cambiarlas en cualquier momento desde
               Ajustes.
             </AppText>
           </View>

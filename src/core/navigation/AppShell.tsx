@@ -266,7 +266,7 @@ export function AppShell({ children }: PropsWithChildren) {
 
           <View style={styles.sectionHeader}>
             <AppText variant="overline" tone="tertiary">
-              MÓDULOS
+              MINIAPPS
             </AppText>
           </View>
 
@@ -284,7 +284,7 @@ export function AppShell({ children }: PropsWithChildren) {
           ) : (
             <View style={styles.emptySidebarHint}>
               <AppText variant="body-sm" tone="tertiary">
-                Sin módulos activos
+                Sin miniapps activas
               </AppText>
             </View>
           )}
