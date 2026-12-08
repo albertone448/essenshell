@@ -79,6 +79,7 @@ export interface TimerModalProps {
   visible: boolean;
   puzzleId: string;
   puzzleName: string;
+  ao5Ms?: number | null;
   onClose: () => void;
   onSaveSolve: (durationMs: number, scramble: string) => Promise<void>;
 }
@@ -92,6 +93,7 @@ export function TimerModal({
   visible,
   puzzleId,
   puzzleName,
+  ao5Ms = null,
   onClose,
   onSaveSolve,
 }: TimerModalProps) {
@@ -386,17 +388,35 @@ export function TimerModal({
               <View style={styles.topBarPlaceholder} />
             )}
 
-            <View
-              style={[
-                styles.puzzlePill,
-                {
-                  backgroundColor: colors['brand-subtle'],
-                },
-              ]}
-            >
-              <AppText variant="caption" tone="brand">
-                {puzzleName}
-              </AppText>
+            <View style={styles.topPills}>
+              {!isRunning && !isHolding ? (
+                <View
+                  style={[
+                    styles.ao5Pill,
+                    {
+                      backgroundColor: colors['surface-sunken'],
+                      borderColor: colors['border-subtle'],
+                    },
+                  ]}
+                >
+                  <AppText variant="caption" tone="secondary" style={styles.tabular}>
+                    Ao5 · {ao5Ms !== null ? formatDurationMs(ao5Ms, { unit: true }) : '—'}
+                  </AppText>
+                </View>
+              ) : null}
+
+              <View
+                style={[
+                  styles.puzzlePill,
+                  {
+                    backgroundColor: colors['brand-subtle'],
+                  },
+                ]}
+              >
+                <AppText variant="caption" tone="brand">
+                  {puzzleName}
+                </AppText>
+              </View>
             </View>
           </View>
 
@@ -571,6 +591,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: tokens.space['2'],
     marginLeft: -tokens.space['2'],
     borderRadius: tokens.radius.md,
+  },
+  topPills: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['2'],
+  },
+  ao5Pill: {
+    paddingHorizontal: tokens.space['3'],
+    paddingVertical: tokens.space['1'],
+    borderRadius: tokens.radius.full,
+    borderWidth: tokens.border.hairline,
+  },
+  tabular: {
+    fontVariant: ['tabular-nums'],
   },
   puzzlePill: {
     paddingHorizontal: tokens.space['3'],

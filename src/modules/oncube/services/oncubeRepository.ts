@@ -37,6 +37,7 @@ export async function fetchOnCubePuzzleOverview(): Promise<OnCubePuzzleOverview[
     position: Number(row.position ?? 0),
     solve_count: Number(row.solve_count ?? 0),
     pb_ms: row.pb_ms === null || row.pb_ms === undefined ? null : Number(row.pb_ms),
+    ao5_ms: row.ao5_ms === null || row.ao5_ms === undefined ? null : Number(row.ao5_ms),
     last_duration_ms:
       row.last_duration_ms === null || row.last_duration_ms === undefined
         ? null
