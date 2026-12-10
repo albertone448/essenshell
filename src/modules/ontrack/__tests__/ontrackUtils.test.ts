@@ -665,7 +665,7 @@ describe('dailyEmailUtils', () => {
     ['t-personal', { id: 't-personal', name: 'Personal', color: 'violeta' as const }],
   ]);
 
-  it('includes overdue tasks, excludes past events, sorts today timed then punctual then routine, and renders branded HTML', () => {
+  it('excludes daily tasks, separates weekly routine tasks into their own section, and renders branded HTML', () => {
     const items = [
       makeItem({
         id: 'past-event',
@@ -682,6 +682,15 @@ describe('dailyEmailUtils', () => {
         title: 'Diaria vencida',
       }),
       makeItem({
+        id: 'today-daily',
+        kind: 'task',
+        due_date: '2026-12-04',
+        is_daily: true,
+        cadence: 'routine',
+        type_id: 't-personal',
+        title: 'Tarea diaria que no debe salir en correo',
+      }),
+      makeItem({
         id: 'overdue-task',
         kind: 'task',
         due_date: '2026-12-02',
@@ -692,6 +701,7 @@ describe('dailyEmailUtils', () => {
         id: 'today-routine',
         kind: 'task',
         due_date: '2026-12-04',
+        is_daily: false,
         cadence: 'routine',
         type_id: 't-personal',
         title: 'Ordenar escritorio',
@@ -718,11 +728,8 @@ describe('dailyEmailUtils', () => {
     const digest = buildOnTrackDailyDigest(items, typesById, '2026-12-04');
     expect(digest.isEmpty).toBe(false);
     expect(digest.overdue.map((i) => i.id)).toEqual(['overdue-task']);
-    expect(digest.today.map((i) => i.id)).toEqual([
-      'today-event-timed',
-      'today-punctual',
-      'today-routine',
-    ]);
+    expect(digest.today.map((i) => i.id)).toEqual(['today-event-timed', 'today-punctual']);
+    expect(digest.todayRoutines.map((i) => i.id)).toEqual(['today-routine']);
 
     const rendered = renderOnTrackDailyEmail({ digest, defaultAlertTime: '07:00' });
     expect(rendered.subject).toContain('4 pendientes para hoy');
@@ -731,9 +738,32 @@ describe('dailyEmailUtils', () => {
     expect(rendered.htmlContent).toContain('#D1B9DE'); // violeta muted for routine
     expect(rendered.htmlContent).toContain('Pagar internet');
     expect(rendered.htmlContent).toContain('Cita médica');
+    expect(rendered.htmlContent).toContain('Rutinas de hoy (1)');
+    expect(rendered.htmlContent).toContain('Ordenar escritorio');
     expect(rendered.htmlContent).not.toContain('Evento pasado que no debe salir');
+    expect(rendered.htmlContent).not.toContain('Tarea diaria que no debe salir en correo');
     expect(rendered.textContent).toContain('ATRASADAS (1)');
-    expect(rendered.textContent).toContain('PARA HOY (3)');
+    expect(rendered.textContent).toContain('PARA HOY (2)');
+    expect(rendered.textContent).toContain('RUTINAS DE HOY (1)');
+    expect(rendered.textContent).not.toContain('Tarea diaria que no debe salir en correo');
+  });
+
+  it('treats a day with only daily tasks as an empty calm digest', () => {
+    const onlyDaily = [
+      makeItem({
+        id: 'daily-only',
+        kind: 'task',
+        due_date: '2026-12-04',
+        is_daily: true,
+        cadence: 'routine',
+        title: 'Tomar agua',
+      }),
+    ];
+
+    const digest = buildOnTrackDailyDigest(onlyDaily, typesById, '2026-12-04');
+    expect(digest.isEmpty).toBe(true);
+    expect(digest.today).toEqual([]);
+    expect(digest.todayRoutines).toEqual([]);
   });
 
   it('renders a calm empty-day email when there are no overdue or today items', () => {

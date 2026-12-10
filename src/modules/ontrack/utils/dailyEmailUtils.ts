@@ -37,6 +37,7 @@ export interface OnTrackDailyDigest {
   todayIso: string;
   overdue: DailyDigestEntry[];
   today: DailyDigestEntry[];
+  todayRoutines: DailyDigestEntry[];
   isEmpty: boolean;
 }
 
@@ -134,8 +135,10 @@ function compareDayEntries(a: DailyDigestEntry, b: DailyDigestEntry): number {
 
 /**
  * Selects and sorts OnTrack items for the daily email digest:
+ * - Excludes daily tasks (`kind === 'task' && is_daily`) so repetitive every-day items do not add noise.
  * - Overdue: pending non-daily TASKS with due_date < todayIso (excludes past events).
- * - Today: all pending tasks and events with due_date === todayIso (timed first, punctual before routine).
+ * - Today: pending punctual tasks and events with due_date === todayIso.
+ * - Today routines: pending non-daily routine (weekly) tasks with due_date === todayIso, rendered separately below.
  */
 export function buildOnTrackDailyDigest(
   items: readonly DailyDigestRawItem[],
@@ -144,9 +147,14 @@ export function buildOnTrackDailyDigest(
 ): OnTrackDailyDigest {
   const overdue: DailyDigestEntry[] = [];
   const today: DailyDigestEntry[] = [];
+  const todayRoutines: DailyDigestEntry[] = [];
 
   for (const item of items) {
     if (item.status !== 'pending' || !item.due_date) {
+      continue;
+    }
+
+    if (item.kind === 'task' && item.is_daily) {
       continue;
     }
 
@@ -163,14 +171,18 @@ export function buildOnTrackDailyDigest(
     };
 
     if (item.due_date < todayIso) {
-      if (item.kind === 'task' && !item.is_daily) {
+      if (item.kind === 'task') {
         overdue.push(entry);
       }
       continue;
     }
 
     if (item.due_date === todayIso) {
-      today.push(entry);
+      if (item.kind === 'task' && item.cadence === 'routine') {
+        todayRoutines.push(entry);
+      } else {
+        today.push(entry);
+      }
     }
   }
 
@@ -180,12 +192,14 @@ export function buildOnTrackDailyDigest(
   });
 
   today.sort(compareDayEntries);
+  todayRoutines.sort(compareDayEntries);
 
   return {
     todayIso,
     overdue,
     today,
-    isEmpty: overdue.length === 0 && today.length === 0,
+    todayRoutines,
+    isEmpty: overdue.length === 0 && today.length === 0 && todayRoutines.length === 0,
   };
 }
 
@@ -221,7 +235,7 @@ export function renderOnTrackDailyEmail(params: {
   const dateHeading = formatLongDateEs(digest.todayIso);
   const standardTimeLabel = formatTime12h(defaultAlertTime || '07:00');
 
-  const totalPending = digest.overdue.length + digest.today.length;
+  const totalPending = digest.overdue.length + digest.today.length + digest.todayRoutines.length;
   const subject = digest.isEmpty
     ? `Essenshell · OnTrack: Estás al día (${formatShortDateEs(digest.todayIso)})`
     : `Essenshell · OnTrack: ${totalPending} ${totalPending === 1 ? 'pendiente' : 'pendientes'} para hoy`;
@@ -247,6 +261,16 @@ export function renderOnTrackDailyEmail(params: {
         textLines.push(
           `- ${item.title} [${kindLabel} · ${formatTime12h(item.dueTime)}${typeSuffix}]`,
         );
+      }
+      if (digest.todayRoutines.length > 0) {
+        textLines.push('');
+      }
+    }
+    if (digest.todayRoutines.length > 0) {
+      textLines.push(`RUTINAS DE HOY (${digest.todayRoutines.length})`);
+      for (const item of digest.todayRoutines) {
+        const typeSuffix = item.typeName ? ` · ${item.typeName}` : '';
+        textLines.push(`- ${item.title} [${formatTime12h(item.dueTime)}${typeSuffix}]`);
       }
     }
   }
@@ -323,6 +347,45 @@ export function renderOnTrackDailyEmail(params: {
       </tr>`
       : '';
 
+  const routinesHtml =
+    digest.todayRoutines.length > 0
+      ? `
+      <tr>
+        <td style="padding:${digest.overdue.length > 0 || digest.today.length > 0 ? '14px' : '20px'} 24px 8px 24px;">
+          ${
+            digest.overdue.length > 0 || digest.today.length > 0
+              ? '<div style="border-top:1px solid #ECE6D8;margin-bottom:14px;"></div>'
+              : ''
+          }
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:#6E7D73;margin-bottom:8px;">
+            Rutinas de hoy (${digest.todayRoutines.length})
+          </div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0 6px;">
+            ${digest.todayRoutines
+              .map((item) => {
+                const { accent, pillBg, pillText } = getIndicatorColor(item);
+                const timeLabel = formatTime12h(item.dueTime);
+                const typePill = item.typeName
+                  ? `<span style="display:inline-block;padding:2px 8px;border-radius:999px;background-color:${pillBg};color:${pillText};font-size:11px;font-weight:600;margin-right:6px;">${escapeHtml(item.typeName)}</span>`
+                  : '';
+                return `
+            <tr>
+              <td style="background-color:#F6F2E9;border:1px solid #E8E2D5;border-left:3px solid ${accent};border-radius:8px;padding:10px 12px;">
+                <div style="font-size:13px;font-weight:400;color:#4A5D52;line-height:19px;">
+                  ${escapeHtml(item.title)}
+                </div>
+                <div style="margin-top:4px;font-size:11px;color:#6E7D73;line-height:16px;">
+                  ${typePill}<span>Rutina · ${escapeHtml(timeLabel)}</span>
+                </div>
+              </td>
+            </tr>`;
+              })
+              .join('')}
+          </table>
+        </td>
+      </tr>`
+      : '';
+
   const emptyHtml = digest.isEmpty
     ? `
       <tr>
@@ -364,6 +427,7 @@ export function renderOnTrackDailyEmail(params: {
             </tr>
             ${overdueHtml}
             ${todayHtml}
+            ${routinesHtml}
             ${emptyHtml}
             <tr>
               <td style="padding:20px 24px 24px 24px;text-align:center;">
