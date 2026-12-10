@@ -970,7 +970,7 @@ describe('telegramFormatUtils', () => {
       typeName: 'Pagos',
     });
     expect(todayTimed.html).toBe(
-      '<b>[OnTrack]</b>\n<b>Pagar electricidad</b>\n<blockquote>Hoy · 8:00 p. m.\nTipo: Pagos</blockquote>',
+      '<b>Pagar electricidad</b>\n<blockquote>Hoy · 8:00 p. m.\nTipo: Pagos</blockquote>\n<b>[OnTrack]</b>',
     );
     expect(todayTimed.html).not.toContain('6 dic');
     expect(todayTimed.plainText).not.toContain('<b>');
@@ -984,7 +984,7 @@ describe('telegramFormatUtils', () => {
       todayIso: '2026-12-06',
     });
     expect(todayAllDay.html).toBe(
-      '<b>[OnTrack]</b>\n<b>Revisar presupuesto</b>\n<blockquote>Hoy · Todo el día</blockquote>',
+      '<b>Revisar presupuesto</b>\n<blockquote>Hoy · Todo el día</blockquote>\n<b>[OnTrack]</b>',
     );
 
     const tomorrowTask = formatOnTrackTelegramNotification({
@@ -1017,7 +1017,7 @@ describe('telegramFormatUtils', () => {
       typeName: 'Pagos',
     });
     expect(overdueYesterday.html).toBe(
-      '<b>[OnTrack]</b> · <b>Atrasada</b>\n<b>Subir factura</b>\n<blockquote>Vencía: Ayer · 2:00 p. m.\nTipo: Pagos</blockquote>',
+      '<b>Subir factura</b>\n<blockquote>Vencía: Ayer · 2:00 p. m.\nTipo: Pagos</blockquote>\n<b>[OnTrack]</b> · <b>Atrasada</b>',
     );
 
     const eventWithSub = formatOnTrackTelegramNotification({
@@ -1031,7 +1031,7 @@ describe('telegramFormatUtils', () => {
       notes: 'LaLiga\nhttps://www.fotmob.com/match/5868154',
     });
     expect(eventWithSub.html).toBe(
-      '<b>[OnTrack]</b> · <b>Evento</b>\n<b>⚽️ Barcelona - Celta Vigo</b>\n<blockquote>Hoy · 2:00 p. m.\nTipo: Fútbol · Barcelona\nLaLiga\n<a href="https://www.fotmob.com/match/5868154">Abrir enlace</a></blockquote>',
+      '<b>⚽️ Barcelona - Celta Vigo</b>\n<blockquote>Hoy · 2:00 p. m.\nTipo: Fútbol · Barcelona\nLaLiga\n<a href="https://www.fotmob.com/match/5868154">Abrir enlace</a></blockquote>\n<b>[OnTrack]</b> · <b>Evento</b>',
     );
   });
 
