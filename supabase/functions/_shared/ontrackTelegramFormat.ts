@@ -184,8 +184,8 @@ export function formatOnTrackTelegramNotification(
     quotePlainLines.push(`Enlace: ${firstUrl}`);
   }
 
-  const html = `${headerHtml}\n${titleHtml}\n<blockquote>${quoteHtmlLines.join('\n')}</blockquote>`;
-  const plainText = `${headerPlain}\n${cleanTitle}\n${quotePlainLines.join('\n')}`;
+  const html = `${titleHtml}\n<blockquote>${quoteHtmlLines.join('\n')}</blockquote>\n${headerHtml}`;
+  const plainText = `${cleanTitle}\n${quotePlainLines.join('\n')}\n${headerPlain}`;
 
   return { html, plainText };
 }
