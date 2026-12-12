@@ -10,6 +10,7 @@ import {
   buildMonthGrid,
   buildWeekDates,
   getItemsForCalendarDate,
+  splitCalendarDayItems,
 } from '@/modules/ontrack/utils/calendarUtils';
 import {
   buildOnTrackDailyDigest,
@@ -607,15 +608,18 @@ describe('calendarUtils', () => {
     const dec08 = grid.find((c) => c.isoDate === '2026-12-08');
     const dec09 = grid.find((c) => c.isoDate === '2026-12-09');
 
-    // Dec 8 has routine tasks (excluded) + 1 weekly routine event (no preview dot, no overdue)
+    // Dec 8 has daily task (excluded), weekly routine task (no dot), and weekly routine event (no dot)
     expect(dec08?.dotColors).toEqual([]);
     expect(dec08?.overflowCount).toBe(0);
     expect(dec08?.hasOverdue).toBe(false);
-    expect(dec08?.itemCount).toBe(1);
+    expect(dec08?.itemCount).toBe(2);
 
-    // Day detail / Week view for Dec 8 shows only the weekly routine event (never routine tasks)
+    // Day detail / Week view for Dec 8 excludes daily tasks, shows weekly event first and weekly routine task below
     const dec08Detail = getItemsForCalendarDate(items, '2026-12-08', '2026-12-10');
-    expect(dec08Detail.map((i) => i.id)).toEqual(['weekly-event']);
+    expect(dec08Detail.map((i) => i.id)).toEqual(['weekly-event', 'weekly-task']);
+    const dec08Split = splitCalendarDayItems(dec08Detail);
+    expect(dec08Split.primary.map((i) => i.id)).toEqual(['weekly-event']);
+    expect(dec08Split.routines.map((i) => i.id)).toEqual(['weekly-task']);
 
     // Dec 9 punctual task + punctual event draw both dots and flag overdue task
     expect(dec09?.dotColors).toEqual(['azul', 'naranja']);
