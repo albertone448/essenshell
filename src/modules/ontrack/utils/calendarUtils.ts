@@ -38,14 +38,16 @@ export function buildWeekDates(anchorIso: string): string[] {
 }
 
 /**
- * Returns whether an item is eligible to appear in the Calendar view (Mes detail & Semana).
- * Excludes undated items, expired items, and all routine tasks (daily/weekly tasks live only in Lista).
+ * Returns whether an item is eligible to appear in the Calendar day detail & Week views.
+ * Excludes undated items, expired items, and daily tasks (`kind === 'task' && is_daily`).
+ * Weekly routine tasks are eligible inside the day view (separated below), while month preview dots
+ * remain strictly punctual-only.
  */
 export function isEligibleForCalendar(item: OnTrackItem, todayIso: string): boolean {
   if (!item.due_date || item.status === 'expired') {
     return false;
   }
-  if (item.kind === 'task' && item.cadence === 'routine') {
+  if (item.kind === 'task' && item.is_daily) {
     return false;
   }
   if (item.status === 'pending' && item.is_daily && item.due_date < todayIso) {
@@ -54,15 +56,43 @@ export function isEligibleForCalendar(item: OnTrackItem, todayIso: string): bool
   return true;
 }
 
-/** Returns dated items visible on a specific civil date (Punctual items + Routine events). */
+export interface SplitCalendarDayItems {
+  /** Punctual tasks/events and routine events shown prominently first. */
+  primary: OnTrackItem[];
+  /** Non-daily routine (weekly) tasks grouped separately below. */
+  routines: OnTrackItem[];
+}
+
+/** Splits a day's calendar items into primary items (top) and weekly routine tasks (bottom). */
+export function splitCalendarDayItems(dayItems: readonly OnTrackItem[]): SplitCalendarDayItems {
+  const primary: OnTrackItem[] = [];
+  const routines: OnTrackItem[] = [];
+
+  for (const item of dayItems) {
+    if (item.kind === 'task' && item.cadence === 'routine') {
+      routines.push(item);
+    } else {
+      primary.push(item);
+    }
+  }
+
+  primary.sort(compareDayItems);
+  routines.sort(compareDayItems);
+
+  return { primary, routines };
+}
+
+/** Returns dated items visible on a specific civil date (primary first, then weekly routine tasks). */
 export function getItemsForCalendarDate(
   items: readonly OnTrackItem[],
   isoDate: string,
   todayIso: string,
 ): OnTrackItem[] {
-  return items
-    .filter((item) => item.due_date === isoDate && isEligibleForCalendar(item, todayIso))
-    .sort(compareDayItems);
+  const eligible = items.filter(
+    (item) => item.due_date === isoDate && isEligibleForCalendar(item, todayIso),
+  );
+  const { primary, routines } = splitCalendarDayItems(eligible);
+  return [...primary, ...routines];
 }
 
 /**

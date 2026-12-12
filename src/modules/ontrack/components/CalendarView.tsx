@@ -15,6 +15,7 @@ import {
   type CalendarDotColor,
   getItemsForCalendarDate,
   shiftMonth,
+  splitCalendarDayItems,
 } from '@/modules/ontrack/utils/calendarUtils';
 import {
   addDaysToIsoDate,
@@ -102,6 +103,56 @@ export function CalendarView({
     }
   };
 
+  const renderDayItemRow = (item: OnTrackItem) => (
+    <ItemRow
+      key={item.id}
+      item={item}
+      type={item.type_id ? typesById.get(item.type_id) : undefined}
+      subscriptionName={
+        item.subscription_id ? subscriptionsById?.get(item.subscription_id)?.name : undefined
+      }
+      todayIso={todayIso}
+      isOverdue={
+        item.kind === 'task' &&
+        item.status === 'pending' &&
+        !item.is_daily &&
+        Boolean(item.due_date && item.due_date < todayIso)
+      }
+      onToggleComplete={onToggleComplete}
+      onPress={onSelectItem}
+    />
+  );
+
+  const renderSplitDayItems = (dayItems: readonly OnTrackItem[]) => {
+    const { primary, routines } = splitCalendarDayItems(dayItems);
+    return (
+      <View style={styles.itemList}>
+        {primary.map(renderDayItemRow)}
+
+        {routines.length > 0 ? (
+          <View
+            style={[
+              styles.routinesSection,
+              primary.length > 0
+                ? {
+                    borderTopWidth: tokens.border.hairline,
+                    borderTopColor: colors['border-subtle'],
+                    paddingTop: tokens.space['3'],
+                    marginTop: tokens.space['1'],
+                  }
+                : undefined,
+            ]}
+          >
+            <AppText variant="overline" tone="tertiary">
+              RUTINAS ({routines.length})
+            </AppText>
+            <View style={styles.itemList}>{routines.map(renderDayItemRow)}</View>
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
   const renderSelectedDayPanel = () => (
     <SurfaceCard style={styles.detailPanel}>
       <AppText variant="title-3">{formatDateHeadingEs(selectedIso, todayIso)}</AppText>
@@ -110,29 +161,7 @@ export function CalendarView({
           Sin tareas ni eventos para este día.
         </AppText>
       ) : (
-        <View style={styles.itemList}>
-          {selectedDayItems.map((item) => (
-            <ItemRow
-              key={item.id}
-              item={item}
-              type={item.type_id ? typesById.get(item.type_id) : undefined}
-              subscriptionName={
-                item.subscription_id
-                  ? subscriptionsById?.get(item.subscription_id)?.name
-                  : undefined
-              }
-              todayIso={todayIso}
-              isOverdue={
-                item.kind === 'task' &&
-                item.status === 'pending' &&
-                !item.is_daily &&
-                Boolean(item.due_date && item.due_date < todayIso)
-              }
-              onToggleComplete={onToggleComplete}
-              onPress={onSelectItem}
-            />
-          ))}
-        </View>
+        renderSplitDayItems(selectedDayItems)
       )}
     </SurfaceCard>
   );
@@ -286,27 +315,7 @@ export function CalendarView({
                       —
                     </AppText>
                   ) : (
-                    dayItems.map((item) => (
-                      <ItemRow
-                        key={item.id}
-                        item={item}
-                        type={item.type_id ? typesById.get(item.type_id) : undefined}
-                        subscriptionName={
-                          item.subscription_id
-                            ? subscriptionsById?.get(item.subscription_id)?.name
-                            : undefined
-                        }
-                        todayIso={todayIso}
-                        isOverdue={
-                          item.kind === 'task' &&
-                          item.status === 'pending' &&
-                          !item.is_daily &&
-                          Boolean(item.due_date && item.due_date < todayIso)
-                        }
-                        onToggleComplete={onToggleComplete}
-                        onPress={onSelectItem}
-                      />
-                    ))
+                    renderSplitDayItems(dayItems)
                   )}
                 </View>
               </SurfaceCard>
@@ -463,6 +472,9 @@ const styles = StyleSheet.create({
     gap: tokens.space['3'],
   },
   itemList: {
+    gap: tokens.space['2'],
+  },
+  routinesSection: {
     gap: tokens.space['2'],
   },
   weekColumns: {

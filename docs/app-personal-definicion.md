@@ -1,6 +1,6 @@
 # Essenshell: estado de la definición
 
-Última actualización: 10 de diciembre de 2026
+Última actualización: 12 de diciembre de 2026
 
 > **Convención de este documento:** Es la fuente única de verdad entre producto (Gemini Notebook) e implementación (Antigravity). Está organizado en bloques independientes: **Parte I (Núcleo y App General)** y un bloque auto-contenido por cada **Módulo**, cada uno con sus propias decisiones, pendientes, descartados y su propia **Bitácora**. Al agregar un módulo futuro o cerrar una etapa técnica, se actualiza únicamente su bloque correspondiente sin mezclar bitácoras.
 
@@ -182,10 +182,10 @@
   - **Centro:** título (`600` puntual / `400` rutina) + sublínea `[Hora si tiene] · [Tipo]` e indicadores discretos de notas/repetición.
   - **Detalle:** tocar el cuerpo de la fila abre la hoja/modal de detalle con notas completas, avisos y botones **Editar**, **Omitir** (en tareas pendientes/atrasadas), **Volver a pendiente** (en finalizadas) y **Eliminar**. CONFIRMADO
 - **Vista `Calendario` (enfocada en elementos `Puntual` y compromisos recurrentes):**
-  - **Regla de visibilidad:** excluye tareas sin fecha y **excluye por completo las `Tareas` de `Rutina`** (diarias y semanales, que se gestionan exclusivamente en `Lista`). Incluye todos los elementos **`Puntual`** (`Tareas` y `Eventos`) y los **`Eventos` de `Rutina`** (ej. clases semanales).
+  - **Regla de visibilidad:** excluye tareas sin fecha y **excluye las `Tareas` diarias (`is_daily`)** en todo el calendario (alineado con el resumen diario por correo). En la vista de detalle del día y en `Semana`, separa arriba los elementos **`Puntual`** (`Tareas` y `Eventos`) + **`Eventos` de `Rutina`**, y abajo en un bloque discreto **`RUTINAS`** las **`Tareas` semanales de `Rutina`**.
   - Subselector `Mes | Semana` y navegación `< Hoy >`.
-  - **Mes:** cuadrícula `Lun`–`Dom` donde **únicamente los elementos `Puntual` dibujan puntos de color** (hasta 3 puntos por Tipo + `+N` si hay más, más marcador sutil de error si hay atrasadas), evitando que eventos semanales saturen la vista general del mes. Al seleccionar un día, el panel de detalle (debajo en móvil `< 600 px` y lateral derecho en tablet/escritorio `≥ 600 px`) muestra todos los elementos elegibles de ese día (`Puntual` + `Eventos` de `Rutina`).
-  - **Semana (sin grilla horaria):** muestra todos los elementos elegibles de cada día (`Puntual` + `Eventos` de `Rutina`) en 7 columnas apiladas en escritorio (`≥ 1024 px`) o tira horizontal superior de 7 días filtrando debajo en móvil (`< 600 px`), reutilizando `ItemRow`. CONFIRMADO
+  - **Mes:** cuadrícula `Lun`–`Dom` donde **únicamente los elementos `Puntual` dibujan puntos de color** (hasta 3 puntos por Tipo + `+N` si hay más, más marcador sutil de error si hay atrasadas), evitando que rutinas semanales saturen la vista previa del mes. Al seleccionar un día, el panel de detalle (debajo en móvil `< 600 px` y lateral derecho en tablet/escritorio `≥ 600 px`) muestra primero lo principal (`Puntual` + `Eventos` de `Rutina`) y debajo las tareas semanales en la sección **`RUTINAS`**.
+  - **Semana (sin grilla horaria):** muestra los elementos de cada día con la misma separación (principal arriba, `RUTINAS` abajo) en 7 columnas apiladas en escritorio (`≥ 1024 px`) o tira horizontal superior de 7 días filtrando debajo en móvil (`< 600 px`), reutilizando `ItemRow`. CONFIRMADO
 - **Formulario `Nuevo` (`Tarea` o `Evento`) y Edición:**
   - Hoja inferior en móvil, modal centrado en escritorio, en una sola vista compacta con **selectores visuales** (sin escritura manual de fechas u horas):
     1. **Título**.
@@ -254,6 +254,7 @@
 - 2026-12-06 · Antigravity · Implementación del formato HTML estructurado de `OnTrack` en Telegram (`telegramFormatUtils.ts`, `_shared/ontrackTelegramFormat.ts`, `_shared/telegram.ts` con escape de comillas y respaldo automático a texto plano en HTTP 400, integración en `cron-heartbeat` y re-renderizado HTML completo en `telegram-webhook` al pulsar `Hecho`/`Omitir`, más pruebas Jest en `ontrackUtils.test.ts`) · Burbujas limpias, jerárquicas y seguras en `@essenshell_bot` · CONFIRMADO
 - 2026-12-10 · Antigravity · Refinamiento del resumen diario por correo de `OnTrack` (`dailyEmailUtils.ts`, `_shared/ontrackDailyEmail.ts`, pruebas en `ontrackUtils.test.ts` y redespliegue de `cron-heartbeat`): excluidas las tareas diarias (`is_daily`) y separadas las tareas semanales de rutina en un bloque secundario más tenue (`Rutinas de hoy`) al final del correo, dejando arriba **Atrasadas** y **Para hoy** (puntuales y eventos) · Evitar ruido diario en el correo manteniendo visibilidad de compromisos semanales sin opacar lo puntual · CONFIRMADO
 - 2026-12-10 · Antigravity · Reordenamiento de avisos de `OnTrack` en Telegram (`telegramFormatUtils.ts`, `_shared/ontrackTelegramFormat.ts`, `ontrackUtils.test.ts` y redespliegue de `cron-heartbeat` + `telegram-webhook`): título en línea 1, fecha/hora en línea 2, tipo/notas/enlace en línea 3 y etiqueta `[OnTrack]` (con `Atrasada`/`Evento` si aplica) al final · Mostrar título en vistas previas de reloj (1 línea) y título + fecha en notificaciones cerradas de Android (2 líneas) sin desplegar · CONFIRMADO
+- 2026-12-12 · Antigravity · Alineación del detalle del día en `Calendario` de `OnTrack` con el resumen diario por correo (`calendarUtils.ts`, `CalendarView.tsx` y `ontrackUtils.test.ts`): los puntos de vista previa en `Mes` siguen siendo estrictamente solo `Puntual`, las tareas diarias (`is_daily`) siguen excluidas en todo `Calendario`, y al abrir un día (o en `Semana`) las tareas semanales de rutina aparecen separadas debajo en una sección discreta `RUTINAS` · Mantener la vista mensual limpia y permitir ver todo lo del día al inspeccionarlo, priorizando lo puntual arriba · CONFIRMADO
 
 ---
 
