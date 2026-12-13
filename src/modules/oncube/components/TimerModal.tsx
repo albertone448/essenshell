@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, RefreshCw, Trash2 } from 'lucide-react-native';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { tokens, useTheme } from '@/core/theme';
@@ -324,6 +324,7 @@ export function TimerModal({
   const isRunning = phase === 'running';
   const isHolding = phase === 'holding';
   const isStoppedOrSaving = phase === 'stopped' || phase === 'saving';
+  const isLongScramble = scramble.length > 90;
 
   const clockColor = isHolding
     ? colors.success
@@ -452,9 +453,19 @@ export function TimerModal({
                   ) : null}
                 </View>
 
-                <AppText variant="title-3" selectable style={styles.scrambleText}>
-                  {scramble}
-                </AppText>
+                <ScrollView
+                  style={isLongScramble ? styles.scrambleScroll : undefined}
+                  nestedScrollEnabled
+                  showsVerticalScrollIndicator={isLongScramble}
+                >
+                  <AppText
+                    variant={isLongScramble ? 'body-strong' : 'title-3'}
+                    selectable
+                    style={isLongScramble ? styles.scrambleTextCompact : styles.scrambleText}
+                  >
+                    {scramble}
+                  </AppText>
+                </ScrollView>
               </SurfaceCard>
             ) : null}
           </View>
@@ -632,9 +643,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: tokens.space['2'],
     borderRadius: tokens.radius.sm,
   },
+  scrambleScroll: {
+    maxHeight: 112,
+  },
   scrambleText: {
     fontFamily: tokens.font.family.mono,
     lineHeight: 28,
+  },
+  scrambleTextCompact: {
+    fontFamily: tokens.font.family.mono,
+    lineHeight: 24,
   },
   timerPad: {
     flex: 1,

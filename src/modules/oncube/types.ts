@@ -1,4 +1,4 @@
-export type KnownOnCubePuzzleId = '3x3' | '2x2';
+export type KnownOnCubePuzzleId = '3x3' | '2x2' | '4x4' | '5x5' | 'pyraminx';
 
 export interface OnCubePuzzle {
   id: string;

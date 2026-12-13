@@ -40,6 +40,84 @@ describe('OnCube scrambleUtils', () => {
     }
   });
 
+  it('generates deterministic, valid 40-move 4x4 scrambles with faces and wide moves', () => {
+    const first = generateScramble('4x4', createSeededRng(404));
+    const second = generateScramble('4x4', createSeededRng(404));
+
+    expect(first).toBe(second);
+    expect(first.split(' ')).toHaveLength(40);
+    expect(isValidScramble('4x4', first)).toBe(true);
+
+    const rng = createSeededRng(444444);
+    let sawWideMove = false;
+    for (let i = 0; i < 100; i += 1) {
+      const scramble = generateScramble('4x4', rng);
+      const moves = scramble.split(' ');
+      expect(moves).toHaveLength(40);
+      expect(isValidScramble('4x4', scramble)).toBe(true);
+      if (moves.some((move) => /^[UDLRFB]w['2]?$/.test(move))) {
+        sawWideMove = true;
+      }
+    }
+    expect(sawWideMove).toBe(true);
+  });
+
+  it('generates deterministic, valid 60-move 5x5 scrambles with faces and wide moves', () => {
+    const first = generateScramble('5x5', createSeededRng(505));
+    const second = generateScramble('5x5', createSeededRng(505));
+
+    expect(first).toBe(second);
+    expect(first.split(' ')).toHaveLength(60);
+    expect(isValidScramble('5x5', first)).toBe(true);
+
+    const rng = createSeededRng(555555);
+    let sawWideMove = false;
+    for (let i = 0; i < 100; i += 1) {
+      const scramble = generateScramble('5x5', rng);
+      const moves = scramble.split(' ');
+      expect(moves).toHaveLength(60);
+      expect(isValidScramble('5x5', scramble)).toBe(true);
+      if (moves.some((move) => /^[UDLRFB]w['2]?$/.test(move))) {
+        sawWideMove = true;
+      }
+    }
+    expect(sawWideMove).toBe(true);
+  });
+
+  it('generates deterministic, valid Pyraminx scrambles with 10 layers, 0-4 unique tips, and no 2-turns', () => {
+    const first = generateScramble('pyraminx', createSeededRng(777));
+    const second = generateScramble('pyraminx', createSeededRng(777));
+
+    expect(first).toBe(second);
+    expect(isValidScramble('pyraminx', first)).toBe(true);
+
+    const rng = createSeededRng(888888);
+    let sawZeroTips = false;
+    let sawTips = false;
+
+    for (let i = 0; i < 100; i += 1) {
+      const scramble = generateScramble('pyraminx', rng);
+      const moves = scramble.split(' ');
+      expect(moves.length).toBeGreaterThanOrEqual(10);
+      expect(moves.length).toBeLessThanOrEqual(14);
+      expect(isValidScramble('pyraminx', scramble)).toBe(true);
+
+      // Pyraminx never uses half-turns ("2").
+      for (const move of moves) {
+        expect(move.endsWith('2')).toBe(false);
+      }
+
+      if (moves.length === 10) {
+        sawZeroTips = true;
+      } else {
+        sawTips = true;
+      }
+    }
+
+    expect(sawZeroTips).toBe(true);
+    expect(sawTips).toBe(true);
+  });
+
   it('rejects redundant and malformed scrambles in isValidScramble', () => {
     // Consecutive same face (R R')
     expect(isValidScramble('3x3', "R R' U F D L B U2 R2 F' D2 L' B2 U R F D L B U")).toBe(false);
@@ -55,6 +133,21 @@ describe('OnCube scrambleUtils', () => {
 
     // Invalid modifier
     expect(isValidScramble('2x2', "U3 R F U' R2 F' U R F U")).toBe(false);
+
+    // 4x4: consecutive duplicate wide move (Rw Rw') and commuting axis redundancy (Rw R Rw')
+    const valid4x4 = generateScramble('4x4', createSeededRng(101)).split(' ');
+    expect(isValidScramble('4x4', ['Rw', "Rw'", ...valid4x4.slice(2)].join(' '))).toBe(false);
+    expect(isValidScramble('4x4', ['Rw', 'R', "Rw'", ...valid4x4.slice(3)].join(' '))).toBe(false);
+
+    // 5x5: wrong length (40 moves instead of 60)
+    expect(isValidScramble('5x5', valid4x4.join(' '))).toBe(false);
+
+    // Pyraminx: consecutive duplicate layer (U U'), invalid '2' modifier, duplicate tip, tip before layer
+    expect(isValidScramble('pyraminx', "U U' R L B U R' L B' U")).toBe(false);
+    expect(isValidScramble('pyraminx', "U2 R L B U R' L B' U R")).toBe(false);
+    expect(isValidScramble('pyraminx', "U R L B U R' L B' U R u u'")).toBe(false);
+    expect(isValidScramble('pyraminx', "u U R L B U R' L B' U")).toBe(false);
+    expect(isValidScramble('pyraminx', "U R L B U R' L B' U R u2")).toBe(false);
   });
 
   it('falls back safely to 3x3 rules for unknown future puzzle IDs', () => {

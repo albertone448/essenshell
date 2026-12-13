@@ -57,6 +57,27 @@ const TURNS: readonly { symbol: string; title: string; detail: string }[] = [
   { symbol: 'R2', title: 'Media vuelta (180°)', detail: 'Dos giros seguidos en la misma cara.' },
 ];
 
+const SPECIAL_NOTATIONS: readonly { symbol: string; title: string; detail: string }[] = [
+  {
+    symbol: 'Rw',
+    title: 'Giros anchos (4x4 y 5x5)',
+    detail:
+      'La "w" (Uw, Dw, Lw, Rw, Fw, Bw) indica girar juntas las dos capas exteriores de esa cara. Acepta los mismos modificadores (\' y 2).',
+  },
+  {
+    symbol: 'U R',
+    title: 'Capas en Pyraminx',
+    detail:
+      "Las mayúsculas U, R, L y B giran las capas principales de la pirámide. Solo usan giro horario o antihorario ('), sin 2.",
+  },
+  {
+    symbol: 'u r',
+    title: 'Puntas en Pyraminx',
+    detail:
+      'Las minúsculas u, r, l y b giran solo la punta pequeña correspondiente al final del scramble.',
+  },
+];
+
 const TIPS: readonly string[] = [
   'Para iniciar el cronómetro, mantén presionado el área (o la barra espaciadora) y suelta cuando estés listo. Toca o pulsa cualquier tecla para detenerlo.',
   'Si te equivocas al mezclar, pulsa "Otro scramble" antes de empezar para generar una nueva secuencia.',
@@ -235,6 +256,50 @@ export function GlossaryModal({ visible, onClose }: GlossaryModalProps) {
                         <AppText variant="label">{turn.title}</AppText>
                         <AppText variant="caption" tone="secondary">
                           {turn.detail}
+                        </AppText>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors['border-subtle'],
+                  },
+                ]}
+              >
+                <AppText variant="caption" tone="secondary">
+                  Notación para 4x4, 5x5 y Pyraminx:
+                </AppText>
+                <View style={styles.turnsList}>
+                  {SPECIAL_NOTATIONS.map((item, index) => (
+                    <View
+                      key={item.symbol}
+                      style={[
+                        styles.turnRow,
+                        index > 0
+                          ? {
+                              borderTopWidth: tokens.border.hairline,
+                              borderTopColor: colors['border-subtle'],
+                            }
+                          : undefined,
+                      ]}
+                    >
+                      <View
+                        style={[styles.turnBadge, { backgroundColor: colors['surface-sunken'] }]}
+                      >
+                        <AppText variant="caption" style={styles.mono}>
+                          {item.symbol}
+                        </AppText>
+                      </View>
+                      <View style={styles.flexOne}>
+                        <AppText variant="label">{item.title}</AppText>
+                        <AppText variant="caption" tone="secondary">
+                          {item.detail}
                         </AppText>
                       </View>
                     </View>

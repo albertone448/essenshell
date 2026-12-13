@@ -1,110 +1,270 @@
-const MODIFIERS = ['', "'", '2'] as const;
+import { type KnownOnCubePuzzleId } from '@/modules/oncube/types';
 
-interface FaceSpec {
-  face: string;
-  axis: number;
+type CubeAxis = 'UD' | 'LR' | 'FB';
+
+interface AxisMoveSpec {
+  symbol: string;
+  axis: CubeAxis;
 }
 
-interface ScrambleRule {
+interface AxisCubeScrambleSpec {
+  kind: 'axis-cube';
   length: number;
-  faces: readonly FaceSpec[];
+  moves: readonly AxisMoveSpec[];
+  modifiers: readonly string[];
 }
 
-const SCRAMBLE_RULES: Record<string, ScrambleRule> = {
-  '3x3': {
-    length: 20,
-    faces: [
-      { face: 'U', axis: 0 },
-      { face: 'D', axis: 0 },
-      { face: 'L', axis: 1 },
-      { face: 'R', axis: 1 },
-      { face: 'F', axis: 2 },
-      { face: 'B', axis: 2 },
-    ],
-  },
-  // 2x2 only uses three orthogonal faces (U, R, F) because opposite faces are equivalent up to cube rotation.
+interface PyraminxScrambleSpec {
+  kind: 'pyraminx';
+  layerLength: number;
+  layers: readonly string[];
+  tips: readonly string[];
+  modifiers: readonly string[];
+}
+
+type PuzzleScrambleSpec = AxisCubeScrambleSpec | PyraminxScrambleSpec;
+
+const CUBE_MODIFIERS = ['', "'", '2'] as const;
+const PYRAMINX_MODIFIERS = ['', "'"] as const;
+
+const TWO_BY_TWO_MOVES: readonly AxisMoveSpec[] = [
+  { symbol: 'U', axis: 'UD' },
+  { symbol: 'R', axis: 'LR' },
+  { symbol: 'F', axis: 'FB' },
+];
+
+const STANDARD_CUBE_FACES: readonly AxisMoveSpec[] = [
+  { symbol: 'U', axis: 'UD' },
+  { symbol: 'D', axis: 'UD' },
+  { symbol: 'L', axis: 'LR' },
+  { symbol: 'R', axis: 'LR' },
+  { symbol: 'F', axis: 'FB' },
+  { symbol: 'B', axis: 'FB' },
+];
+
+const WIDE_CUBE_MOVES: readonly AxisMoveSpec[] = [
+  { symbol: 'Uw', axis: 'UD' },
+  { symbol: 'Dw', axis: 'UD' },
+  { symbol: 'Lw', axis: 'LR' },
+  { symbol: 'Rw', axis: 'LR' },
+  { symbol: 'Fw', axis: 'FB' },
+  { symbol: 'Bw', axis: 'FB' },
+];
+
+const BIG_CUBE_MOVES: readonly AxisMoveSpec[] = [...STANDARD_CUBE_FACES, ...WIDE_CUBE_MOVES];
+
+const PYRAMINX_LAYERS = ['U', 'R', 'L', 'B'] as const;
+const PYRAMINX_TIPS = ['u', 'r', 'l', 'b'] as const;
+
+const PUZZLE_SCRAMBLE_SPECS: Record<KnownOnCubePuzzleId, PuzzleScrambleSpec> = {
   '2x2': {
+    kind: 'axis-cube',
     length: 10,
-    faces: [
-      { face: 'U', axis: 0 },
-      { face: 'R', axis: 1 },
-      { face: 'F', axis: 2 },
-    ],
+    moves: TWO_BY_TWO_MOVES,
+    modifiers: CUBE_MODIFIERS,
+  },
+  '3x3': {
+    kind: 'axis-cube',
+    length: 20,
+    moves: STANDARD_CUBE_FACES,
+    modifiers: CUBE_MODIFIERS,
+  },
+  '4x4': {
+    kind: 'axis-cube',
+    length: 40,
+    moves: BIG_CUBE_MOVES,
+    modifiers: CUBE_MODIFIERS,
+  },
+  '5x5': {
+    kind: 'axis-cube',
+    length: 60,
+    moves: BIG_CUBE_MOVES,
+    modifiers: CUBE_MODIFIERS,
+  },
+  pyraminx: {
+    kind: 'pyraminx',
+    layerLength: 10,
+    layers: PYRAMINX_LAYERS,
+    tips: PYRAMINX_TIPS,
+    modifiers: PYRAMINX_MODIFIERS,
   },
 };
 
 function pickIndex(length: number, rng: () => number): number {
   const raw = rng();
-  const clamped = Number.isFinite(raw) ? Math.min(Math.max(raw, 0), 0.999999999999) : 0;
+  const clamped = Number.isFinite(raw) ? Math.min(Math.max(raw, 0), 0.999999999) : 0;
   return Math.floor(clamped * length);
 }
 
-/**
- * Generates an algorithmic scramble for the given puzzle ID.
- * Avoids consecutive duplicate faces (e.g. R R') and commuting same-axis redundancies (e.g. R L R').
- */
-export function generateScramble(puzzleId: string, rng: () => number = Math.random): string {
-  const rule = SCRAMBLE_RULES[puzzleId] ?? SCRAMBLE_RULES['3x3'];
-  const moves: string[] = [];
-
-  let currentAxis: number | null = null;
-  let usedFacesInAxis = new Set<string>();
-
-  for (let i = 0; i < rule.length; i += 1) {
-    const candidates = rule.faces.filter((spec) => {
-      if (spec.axis === currentAxis) {
-        return !usedFacesInAxis.has(spec.face);
-      }
-      return true;
-    });
-
-    const chosen = candidates[pickIndex(candidates.length, rng)];
-    const modifier = MODIFIERS[pickIndex(MODIFIERS.length, rng)];
-    moves.push(`${chosen.face}${modifier}`);
-
-    if (chosen.axis === currentAxis) {
-      usedFacesInAxis.add(chosen.face);
-    } else {
-      currentAxis = chosen.axis;
-      usedFacesInAxis = new Set([chosen.face]);
-    }
+function getScrambleSpec(puzzleId: string): PuzzleScrambleSpec {
+  if (Object.prototype.hasOwnProperty.call(PUZZLE_SCRAMBLE_SPECS, puzzleId)) {
+    return PUZZLE_SCRAMBLE_SPECS[puzzleId as KnownOnCubePuzzleId];
   }
-
-  return moves.join(' ');
+  return PUZZLE_SCRAMBLE_SPECS['3x3'];
 }
 
-/** Validates that a scramble matches the configured length and has no redundant face or axis sequences. */
-export function isValidScramble(puzzleId: string, scramble: string): boolean {
-  const rule = SCRAMBLE_RULES[puzzleId] ?? SCRAMBLE_RULES['3x3'];
-  const tokens = scramble.trim().split(/\s+/).filter(Boolean);
-  if (tokens.length !== rule.length) {
+function parseToken(token: string): { symbol: string; modifier: string } | null {
+  const match = /^([A-Za-z]+)(['2]?)$/.exec(token);
+  if (!match) {
+    return null;
+  }
+  return {
+    symbol: match[1],
+    modifier: match[2],
+  };
+}
+
+function generateAxisCubeScramble(spec: AxisCubeScrambleSpec, rng: () => number): string {
+  const result: string[] = [];
+  let currentAxis: CubeAxis | null = null;
+  const usedOnAxis = new Set<string>();
+
+  for (let i = 0; i < spec.length; i += 1) {
+    const candidates = spec.moves.filter(
+      (move) => move.axis !== currentAxis || !usedOnAxis.has(move.symbol),
+    );
+
+    const chosen = candidates[pickIndex(candidates.length, rng)];
+    const modifier = spec.modifiers[pickIndex(spec.modifiers.length, rng)];
+
+    result.push(`${chosen.symbol}${modifier}`);
+
+    if (chosen.axis !== currentAxis) {
+      currentAxis = chosen.axis;
+      usedOnAxis.clear();
+    }
+    usedOnAxis.add(chosen.symbol);
+  }
+
+  return result.join(' ');
+}
+
+function isValidAxisCubeScramble(spec: AxisCubeScrambleSpec, tokens: readonly string[]): boolean {
+  if (tokens.length !== spec.length) {
     return false;
   }
 
-  const faceAxisMap = new Map<string, number>(rule.faces.map((f) => [f.face, f.axis]));
-  let currentAxis: number | null = null;
-  let usedFacesInAxis = new Set<string>();
+  const moveBySymbol = new Map<string, AxisMoveSpec>(spec.moves.map((m) => [m.symbol, m]));
+  const allowedModifiers = new Set<string>(spec.modifiers);
+
+  let currentAxis: CubeAxis | null = null;
+  const usedOnAxis = new Set<string>();
 
   for (const token of tokens) {
-    const face = token[0];
-    const modifier = token.slice(1);
-    const axis = faceAxisMap.get(face);
-    if (axis === undefined) {
+    const parsed = parseToken(token);
+    if (!parsed || !allowedModifiers.has(parsed.modifier)) {
       return false;
     }
-    if (modifier !== '' && modifier !== "'" && modifier !== '2') {
+
+    const move = moveBySymbol.get(parsed.symbol);
+    if (!move) {
       return false;
     }
-    if (axis === currentAxis) {
-      if (usedFacesInAxis.has(face)) {
+
+    if (move.axis === currentAxis) {
+      if (usedOnAxis.has(move.symbol)) {
         return false;
       }
-      usedFacesInAxis.add(face);
+      usedOnAxis.add(move.symbol);
     } else {
-      currentAxis = axis;
-      usedFacesInAxis = new Set([face]);
+      currentAxis = move.axis;
+      usedOnAxis.clear();
+      usedOnAxis.add(move.symbol);
     }
   }
 
   return true;
+}
+
+function generatePyraminxScramble(spec: PyraminxScrambleSpec, rng: () => number): string {
+  const result: string[] = [];
+  let prevLayer: string | null = null;
+
+  for (let i = 0; i < spec.layerLength; i += 1) {
+    const candidates = spec.layers.filter((layer) => layer !== prevLayer);
+    const layer = candidates[pickIndex(candidates.length, rng)];
+    const modifier = spec.modifiers[pickIndex(spec.modifiers.length, rng)];
+    result.push(`${layer}${modifier}`);
+    prevLayer = layer;
+  }
+
+  // Each tip is independently omitted or turned once clockwise/counterclockwise.
+  for (const tip of spec.tips) {
+    const choice = pickIndex(spec.modifiers.length + 1, rng);
+    if (choice > 0) {
+      const modifier = spec.modifiers[choice - 1];
+      result.push(`${tip}${modifier}`);
+    }
+  }
+
+  return result.join(' ');
+}
+
+function isValidPyraminxScramble(spec: PyraminxScrambleSpec, tokens: readonly string[]): boolean {
+  if (tokens.length < spec.layerLength || tokens.length > spec.layerLength + spec.tips.length) {
+    return false;
+  }
+
+  const allowedLayers = new Set<string>(spec.layers);
+  const allowedTips = new Set<string>(spec.tips);
+  const allowedModifiers = new Set<string>(spec.modifiers);
+
+  let prevLayer: string | null = null;
+  for (let i = 0; i < spec.layerLength; i += 1) {
+    const parsed = parseToken(tokens[i]);
+    if (!parsed || !allowedLayers.has(parsed.symbol) || !allowedModifiers.has(parsed.modifier)) {
+      return false;
+    }
+    if (parsed.symbol === prevLayer) {
+      return false;
+    }
+    prevLayer = parsed.symbol;
+  }
+
+  const seenTips = new Set<string>();
+  for (let i = spec.layerLength; i < tokens.length; i += 1) {
+    const parsed = parseToken(tokens[i]);
+    if (!parsed || !allowedTips.has(parsed.symbol) || !allowedModifiers.has(parsed.modifier)) {
+      return false;
+    }
+    if (seenTips.has(parsed.symbol)) {
+      return false;
+    }
+    seenTips.add(parsed.symbol);
+  }
+
+  return true;
+}
+
+/**
+ * Generates an algorithmic scramble tailored to the given puzzle.
+ * - `2x2`: 10 moves over {U, R, F}, no consecutive duplicate face.
+ * - `3x3`: 20 moves over {U, D, L, R, F, B}, grouped by axis to avoid immediate and commuting redundancies.
+ * - `4x4` / `5x5`: 40 / 60 moves over faces + wide turns {Uw, Dw, Lw, Rw, Fw, Bw}, grouped by axis.
+ * - `pyraminx`: 10 layer moves {U, R, L, B} + 0-4 tip turns {u, r, l, b} with '' or "'", no '2'.
+ * Accepts an injectable `rng` for deterministic Jest tests.
+ */
+export function generateScramble(puzzleId: string, rng: () => number = Math.random): string {
+  const spec = getScrambleSpec(puzzleId);
+  if (spec.kind === 'pyraminx') {
+    return generatePyraminxScramble(spec, rng);
+  }
+  return generateAxisCubeScramble(spec, rng);
+}
+
+/**
+ * Validates that a scramble string conforms to the notation and anti-redundancy rules of `puzzleId`.
+ */
+export function isValidScramble(puzzleId: string, scramble: string): boolean {
+  const trimmed = scramble.trim();
+  if (trimmed.length === 0) {
+    return false;
+  }
+
+  const tokens = trimmed.split(/\s+/);
+  const spec = getScrambleSpec(puzzleId);
+  if (spec.kind === 'pyraminx') {
+    return isValidPyraminxScramble(spec, tokens);
+  }
+  return isValidAxisCubeScramble(spec, tokens);
 }
