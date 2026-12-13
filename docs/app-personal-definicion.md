@@ -1,3 +1,10 @@
+---
+title: Essenshell — Estado de la Definición de Producto
+slug: app-personal-definicion
+description: Fuente viva de verdad de producto entre Gemini Notebook e implementación, con decisiones vigentes y bitácoras por módulo.
+allow_multiple_h1: true
+---
+
 # Essenshell: estado de la definición
 
 Última actualización: 12 de diciembre de 2026
