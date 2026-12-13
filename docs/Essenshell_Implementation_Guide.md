@@ -1,3 +1,9 @@
+---
+title: Guía de Implementación Visual (Essenshell)
+slug: essenshell-implementation-guide
+description: Referencia rápida de tokens de diseño, tipografía Manrope, navegación responsive, paleta categórica y accesibilidad.
+---
+
 # Guía de implementación (Essenshell)
 
 Guía breve para usar la marca en la app (Expo / React Native y web).

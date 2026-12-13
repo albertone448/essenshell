@@ -1,3 +1,9 @@
+---
+title: Contexto Inicial y Guía de Trabajo de Essenshell
+slug: essenshell-contexto-gemini
+description: Documento histórico de contexto inicial, principios de producto, arquitectura propuesta y plan por fases del shell.
+---
+
 # Essenshell · Contexto completo y guía de trabajo
 
 Este documento es tu punto de partida. No tienes ningún contexto previo sobre este proyecto, así que aquí está todo lo que se ha decidido hasta hoy (30 de noviembre de 2026), incluidas las decisiones pequeñas y el porqué de cada una. Léelo completo antes de responder.

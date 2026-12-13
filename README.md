@@ -6,73 +6,98 @@
 
 ## Español
 
-**Essenshell**, by Albertone (`com.albertone.essenshell`), es una aplicación personal modular construida sobre un núcleo compartido (_shell_) al que se conectan módulos independientes y activables por usuario (presentados en la interfaz como **miniapps**). Todo vive en una sola base de código en TypeScript para **Android (APK)** y **web (PWA)**.
+**Essenshell**, by Albertone (`com.albertone.essenshell`), es una aplicación personal modular multiusuario construida sobre un núcleo compartido (_shell_) al que se conectan módulos independientes y activables por usuario (presentados en la interfaz como **miniapps**). Todo vive en una sola base de código en TypeScript para **Android (APK)** y **web (PWA)**.
 
 ### ¿Por qué existe?
 
-La mayoría de apps personales obligan a dispersar tareas, hábitos y seguimiento en herramientas separadas, o a reconstruir autenticación, tema, navegación y notificaciones cada vez que se crea una herramienta nueva. Essenshell resuelve eso con un **monolito modular**: el núcleo se encarga de la infraestructura común y cada módulo aporta únicamente su dominio, sus tablas y su interfaz.
+Las herramientas personales suelen dispersar tareas, hábitos y utilidades en apps desconectadas con anuncios o suscripciones, u obligar a reconstruir autenticación, tema, navegación y notificaciones cada vez que surge una nueva necesidad. Essenshell resuelve esto con un **monolito modular**: el núcleo aporta la infraestructura común y cada módulo aporta únicamente su dominio, sus tablas y su interfaz.
 
-### Módulos actuales (Miniapps)
+### Miniapps actuales (`src/modules/`)
 
-- **OnTrack** _(tareas, eventos y recordatorios)_: vistas de **Lista** y **Calendario** (`Mes` y `Semana`), series recurrentes (`RRULE`), **Tipos** personalizables con paleta categórica y filtros compartidos, suscripciones a calendarios públicos `.ics` / `webcal://` con sincronización automática cada 12 h, avisos estructurados por Telegram con botones interactivos (`Hecho` / `Omitir`) y resumen diario opcional por correo HTML.
-- **OnPace** _(conciencia mensual y hábitos)_: cuaderno mensual con matriz cuadriculada de hábitos (con vigencia por tramos activos/archivados día a día), gráfico de pulso diario en vivo (con línea escalonada de techo diario cuando cambian los hábitos vigentes), reflexiones diarias personalizables, mantra y metas mensuales, y recordatorios suaves por Telegram.
-- **OnCube** _(cronómetro de cubos de Rubik)_: puzzles `3x3` y `2x2` activables sin pérdida de datos históricos, generación algorítmica de _scrambles_ por ejes, cronómetro local continuo de alta precisión (`performance.now()` + `requestAnimationFrame`) con control táctil y teclado (`Space`), métricas `PB`, `Ao5` (en tarjetas y en vivo durante la sesión) y `Mo3` en historial completo, además de guía y glosario integrados.
+- **OnTrack** _(tareas, eventos y recordatorios)_: vistas de **Lista** y **Calendario** (`Mes` con puntos solo `Puntual`; detalle del día y `Semana` separando rutinas semanales debajo), series recurrentes (`RRULE`), **Tipos** con paleta categórica de 10 colores y filtros compartidos, suscripciones `.ics` / `webcal://` cada 12 h, avisos en Telegram con botones (`✓ Hecho` / `Omitir`) y resumen diario opcional por correo HTML.
+- **OnPace** _(conciencia mensual y hábitos)_: cuaderno mensual con matriz cuadriculada de hábitos (vigencia por tramos activos/archivados día a día), gráfico de pulso SVG en vivo con línea escalonada de techo diario cuando cambian los hábitos vigentes, reflexiones diarias, mantra y metas mensuales, y recordatorios suaves por Telegram.
+- **OnCube** _(cronómetro de cubos de Rubik)_: puzzles `3x3` y `2x2` activables sin pérdida de tiempos, generación algorítmica de _scrambles_ por ejes, cronómetro local continuo (`performance.now()` + `requestAnimationFrame`) táctil y con teclado (`Space`), métricas `PB`, `Ao5` (en tarjetas y en vivo en el cronómetro) y `Mo3` en historial completo, más guía y glosario integrados.
 
-### Arquitectura y stack
+### Stack y arquitectura
 
-- **Núcleo (`src/core/`):** autenticación (correo o usuario), sesión persistente, navegación responsive (barra inferior, riel y barra lateral), tema claro/oscuro/sistema desde _design tokens_ + ambientación estacional automática, ajustes y servicio de notificaciones.
-- **Módulos (`src/modules/`):** carpetas autocontenidas registradas en un registro central tipado; cada módulo es dueño de sus tablas y expone solo interfaces públicas (como su resumen en `Inicio`).
-- **UI compartida (`src/shared/`):** componentes accesibles impulsados por tokens y utilidades comunes.
-- **Enrutamiento (`app/`):** pantallas delgadas de Expo Router que delegan lógica y vista a `src/`.
-- **Backend (`supabase/`):** migraciones SQL versionadas en Postgres 17 con Row Level Security estricto (`auth.uid() = user_id`) y Edge Functions en Deno.
-
-**Stack principal:** Expo (React Native), TypeScript estricto, Expo Router, Supabase (Postgres, Auth, RLS, Edge Functions), Telegram Bot API, Brevo HTTP API (correos transaccionales), EAS Build/Update y Vercel (PWA).
-
-### Estructura del repositorio
+**Stack principal:** Expo SDK 58 (React Native + React Native Web), TypeScript estricto, Expo Router, Supabase (Postgres 17, Auth, RLS InitPlan, Edge Functions en Deno), Telegram Bot API, Brevo HTTP API (`443`), EAS Build/Update y Vercel (PWA).
 
 ```text
-essenshell/
-├── app/                  # Rutas delgadas de Expo Router
-├── src/
-│   ├── core/             # Shell: auth, navegación, tema, ajustes, notificaciones, Supabase
-│   ├── modules/          # Módulos independientes (OnTrack, OnPace, OnCube) + registro central
-│   └── shared/           # Componentes UI y utilidades compartidas
-├── assets/brand/         # Íconos, logos, variantes estacionales y fuentes Manrope
-├── public/               # Favicons, manifiesto PWA e imagen Open Graph
-├── supabase/
-│   ├── migrations/       # Migraciones SQL versionadas
-│   └── functions/        # Edge Functions (Deno) y módulos compartidos
-└── .github/workflows/    # CI (lint, formato, tipos y pruebas)
++------------------------------------------------------------------+
+|                Cliente Expo (Web PWA / Android APK)              |
+|  app/ (Expo Router) -> src/core/ (Shell) -> src/modules/*        |
+|                              |                  (Miniapps)       |
+|                      src/shared/ (UI + tokens.ts)                |
++------------------------------+-----------------------------------+
+                               | HTTPS (JWT / Publishable Key)
+                               v
++------------------------------------------------------------------+
+|                  Supabase (Postgres 17 + Auth + Deno)            |
+|  - RLS ((select auth.uid()) = user_id) y RPCs públicas           |
+|  - Edge Functions: auth username, Telegram, ICS sync, cron       |
++-----------------+----------------------------------+-------------+
+                  |                                  |
+                  v                                  v
+   Telegram Bot API · Brevo API · .ics     cron-job.org (cada 2 min)
 ```
 
-### Puesta en marcha local
+### Inicio rápido
 
-**Requisitos:** Node.js LTS (v24+), npm, Expo/EAS CLI y Supabase CLI (sin necesidad de Docker local).
+**Requisitos:** Node.js **v24 LTS**, npm, Supabase CLI (`--remote`, sin Docker local) y EAS CLI.
 
 ```bash
 npm install
 cp .env.example .env.local
 ```
 
-Completa `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` en `.env.local` _(nunca pongas claves de servicio, tokens de bot ni credenciales SMTP en el cliente)_.
+Completa las variables públicas en `.env.local` y ejecuta:
 
 ```bash
-npm run start        # Servidor de desarrollo Expo (Web / Expo Go)
-npm run web          # Abrir versión web local
-npm run android      # Ejecutar en dispositivo/emulador Android
+npm run web          # Abrir versión web SPA en local
+npm run start        # Servidor Expo (Web / Expo Go)
 npm run test         # Pruebas unitarias (Jest)
 npm run typecheck    # Verificación estricta de TypeScript
 npm run lint         # Reglas ESLint
 npm run format:check # Verificar formato Prettier
+npm run docs:check   # Validar frontmatter y enlaces en docs/
 ```
 
-### Despliegue y operación
+### Variables de entorno
 
-- **Flujo de ramas:** desarrollo continuo y pruebas locales en `testing`, integración a `main` mediante Pull Request tras validación.
-- **Web (PWA):** exportada como SPA (`npx expo export --platform web`) y desplegada automáticamente en Vercel desde `main`.
-- **Android (APK + OTA):** compilación en la nube con EAS Build y actualizaciones JS al instante con EAS Update.
-- **Backend (Supabase):** migraciones y Edge Functions desplegadas vía Supabase CLI (`supabase db push --remote`, `supabase functions deploy`).
-- **Cron y respaldos:** un cron externo invoca `cron-heartbeat` (autenticado con `X-Cron-Secret`) para avisos, sincronización `.ics` y resúmenes; los respaldos semanales `pg_dump` corren en un flujo privado separado para mantener este repositorio libre de credenciales y volcados.
+#### Cliente (`.env.local`, Vercel y EAS)
+
+| Variable                               | Propósito                         | Ejemplo ficticio                       |
+| -------------------------------------- | --------------------------------- | -------------------------------------- |
+| `EXPO_PUBLIC_SUPABASE_URL`             | URL pública del proyecto Supabase | `https://abcdefghijklmnop.supabase.co` |
+| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clave pública cliente de Supabase | `sb_publishable_ejemplo_no_secreto`    |
+
+#### Edge Functions (solo en `supabase secrets set`, nunca en el cliente)
+
+| Secreto                                                            | Propósito                                                 | Ejemplo ficticio                     |
+| ------------------------------------------------------------------ | --------------------------------------------------------- | ------------------------------------ |
+| `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | Inyectados automáticamente por Supabase en Edge Functions | `https://...` / `eyJ...`             |
+| `TELEGRAM_BOT_TOKEN`                                               | Token de `@essenshell_bot`                                | `123456:ABC-ejemplo-token`           |
+| `TELEGRAM_WEBHOOK_SECRET`                                          | Validación `X-Telegram-Bot-Api-Secret-Token`              | `whsec_ejemplo_aleatorio`            |
+| `CRON_SECRET`                                                      | Validación `X-Cron-Secret` para `cron-heartbeat`          | `cron_ejemplo_aleatorio`             |
+| `BREVO_API_KEY`                                                    | Envío de correos HTML sobre HTTPS `443`                   | `xkeysib-ejemplo-clave`              |
+| `BREVO_SENDER_EMAIL` / `BREVO_SENDER_NAME`                         | Remitente verificado en Brevo                             | `alertas@ejemplo.com` / `Essenshell` |
+
+### CI/CD y despliegue
+
+- **Flujo de ramas:** trabajo continuo en `testing`, integración a `main` mediante Pull Request con CI obligatorio (`.github/workflows/ci.yml` y `.github/workflows/docs-check.yml`).
+- **Web (PWA):** despliegue automático en Vercel desde `main` (`npx expo export --platform web`).
+- **Android (APK + OTA):** builds en la nube con EAS Build y actualizaciones JS instantáneas con `eas update --channel production`.
+- **Backend:** migraciones (`supabase db push --remote`) y Edge Functions (`supabase functions deploy`) en Supabase; respaldos `pg_dump` semanales en repositorio privado separado.
+
+### Documentación técnica (`docs/`)
+
+- [Arquitectura del Sistema](./docs/architecture.md)
+- [Guía de Desarrollo Local](./docs/local-development.md)
+- [CI/CD y Despliegue](./docs/ci-cd-and-deployment.md)
+- [Registro de Decisiones de Arquitectura (ADR)](./docs/architecture-decisions.md)
+- [Runbook y Solución de Problemas](./docs/runbook-and-troubleshooting.md)
+- [Definición viva de producto](./docs/app-personal-definicion.md)
+- [Guía de implementación visual](./docs/Essenshell_Implementation_Guide.md)
 
 [↑ Volver arriba](#essenshell)
 
@@ -80,72 +105,35 @@ npm run format:check # Verificar formato Prettier
 
 ## English
 
-**Essenshell**, by Albertone (`com.albertone.essenshell`), is a personal modular application built around a shared core shell and independent, opt-in feature modules (presented as **miniapps** in the UI). It runs from a single TypeScript codebase across **Android (APK)** and **web (PWA)**.
+**Essenshell**, by Albertone (`com.albertone.essenshell`), is a multi-user personal modular application built around a shared core shell and independent, opt-in feature modules (presented as **miniapps** in the UI). It runs from a single strict-TypeScript codebase across **Android (APK)** and **web (PWA)**.
 
 ### Why it exists
 
-Personal productivity tools often scatter tasks, habits, and reflections across disconnected apps—or force rebuilding auth, theming, navigation, and notifications for every new idea. Essenshell takes a **modular monolith** approach: the shell owns shared infrastructure, while each module owns its domain, tables, and UI.
+Personal tools often scatter tasks, habits, and utilities across disconnected apps—or force rebuilding auth, theming, navigation, and notifications for every new idea. Essenshell uses a **modular monolith**: the shell owns shared infrastructure while each module owns its domain, SQL tables, and UI.
 
-### Current Modules (Miniapps)
+### Current Miniapps (`src/modules/`)
 
-- **OnTrack** _(tasks, events & reminders)_: **List** and **Calendar** (`Month` & `Week`) views, recurring series (`RRULE`), customizable **Types** with a 10-color palette and shared filtering, external `.ics` / `webcal://` calendar subscriptions with 12 h auto-sync, structured Telegram alerts with inline actions (`Done` / `Omit`), and an optional daily HTML digest email.
-- **OnPace** _(monthly mindfulness & habits)_: monthly habit grid with day-accurate active/archived periods, live SVG pulse chart (with a subtle stepped daily ceiling line when active habits change mid-month), customizable daily reflections, monthly mantra & goals, and gentle Telegram reminders.
-- **OnCube** _(Rubik's cube timer)_: opt-in `3x3` and `2x2` puzzles without losing historical solves, axis-aware algorithmic scramble generation, high-precision local continuous timer (`performance.now()` + `requestAnimationFrame`) with touch and keyboard (`Space`) controls, `PB`, live `Ao5` (on cards and inside the timer), and `Mo3` in full history, plus a built-in cubing guide & glossary.
+- **OnTrack** _(tasks, events & reminders)_: **List** and **Calendar** (`Month` with punctual-only preview dots; day detail and `Week` separating weekly routines below), recurring series (`RRULE`), customizable **Types** with a 10-color palette, 12 h `.ics` / `webcal://` calendar sync, Telegram alerts with inline actions (`Done` / `Omit`), and an optional daily HTML email digest.
+- **OnPace** _(monthly mindfulness & habits)_: monthly habit grid with day-accurate active/archived periods, live SVG pulse chart with a subtle stepped daily ceiling line when active habits vary, daily reflections, monthly mantra & goals, and gentle Telegram reminders.
+- **OnCube** _(Rubik's cube timer)_: opt-in `3x3` and `2x2` puzzles without losing historical solves, axis-aware scramble generation, high-precision local continuous timer (`performance.now()` + `requestAnimationFrame`) for touch and keyboard (`Space`), `PB`, live `Ao5` (on cards and inside the timer), `Mo3` in full history, and a built-in guide & glossary.
 
-### Architecture & Tech Stack
+### Quick Start
 
-- **Core Shell (`src/core/`):** authentication (email or username), persistent sessions, responsive navigation (bottom bar, rail, sidebar), design-token theming (light/dark/system) with automatic seasonal accents, settings, and shared notification delivery.
-- **Modules (`src/modules/`):** self-contained feature folders registered in a typed central registry; modules own their tables and communicate only through explicit public interfaces (such as Home summaries).
-- **Shared UI (`src/shared/`):** accessible, token-driven UI primitives and shared utilities.
-- **Routing (`app/`):** thin Expo Router screens delegating logic and presentation to `src/`.
-- **Backend (`supabase/`):** versioned Postgres 17 migrations with strict Row Level Security (`auth.uid() = user_id`) and Deno Edge Functions.
-
-**Tech Stack:** Expo (React Native), TypeScript (strict), Expo Router, Supabase (Postgres, Auth, RLS, Edge Functions), Telegram Bot API, Brevo HTTP API (transactional email), EAS Build/Update, and Vercel (Web PWA).
-
-### Repository Structure
-
-```text
-essenshell/
-├── app/                  # Thin Expo Router routes
-├── src/
-│   ├── core/             # Shell: auth, navigation, theme, settings, notifications, Supabase
-│   ├── modules/          # Independent feature modules (OnTrack, OnPace, OnCube) + central registry
-│   └── shared/           # Reusable UI components and utilities
-├── assets/brand/         # App icons, logos, seasonal variants, and Manrope fonts
-├── public/               # Web favicons, PWA manifest, and Open Graph image
-├── supabase/
-│   ├── migrations/       # Versioned SQL migrations
-│   └── functions/        # Edge Functions (Deno) and shared modules
-└── .github/workflows/    # CI (lint, format, typecheck, and unit tests)
-```
-
-### Local Setup
-
-**Prerequisites:** Node.js LTS (v24+), npm, Expo/EAS CLI, and Supabase CLI (no local Docker required).
+**Prerequisites:** Node.js **v24 LTS**, npm, Supabase CLI (`--remote`, no local Docker required), and EAS CLI.
 
 ```bash
 npm install
 cp .env.example .env.local
+npm run web
 ```
 
-Fill in `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` _(never place service keys, bot tokens, or SMTP credentials in client environment files)_.
+### Technical Documentation (`docs/`)
 
-```bash
-npm run start        # Start Expo dev server (Web / Expo Go)
-npm run web          # Open web build locally
-npm run android      # Launch on Android device/emulator
-npm run test         # Run unit tests (Jest)
-npm run typecheck    # Run TypeScript strict type checking
-npm run lint         # Run ESLint checks
-npm run format:check # Verify Prettier formatting
-```
-
-### Deployment & Operations
-
-- **Branching workflow:** ongoing development and local testing on `testing`, promoted to `main` via Pull Request after verification.
-- **Web (PWA):** exported as a single-page application (`npx expo export --platform web`) and automatically deployed to Vercel from `main`.
-- **Android (APK + OTA):** cloud builds via EAS Build and instant JS-only updates via EAS Update.
-- **Backend (Supabase):** migrations and Edge Functions deployed via Supabase CLI (`supabase db push --remote`, `supabase functions deploy`).
-- **Cron & Backups:** an external cron calls `cron-heartbeat` (authenticated via `X-Cron-Secret`) for alerts, `.ics` sync, and summaries; automated weekly `pg_dump` backups run in a separate private workflow so this repository stays free of database credentials and dumps.
+- [System Architecture](./docs/architecture.md)
+- [Local Development Guide](./docs/local-development.md)
+- [CI/CD & Deployment](./docs/ci-cd-and-deployment.md)
+- [Architecture Decision Records (ADR)](./docs/architecture-decisions.md)
+- [Runbook & Troubleshooting](./docs/runbook-and-troubleshooting.md)
+- [Living Product Definition](./docs/app-personal-definicion.md)
 
 [↑ Back to top](#essenshell)
