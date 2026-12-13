@@ -16,7 +16,7 @@ Las herramientas personales suelen dispersar tareas, hábitos y utilidades en ap
 
 - **OnTrack** _(tareas, eventos y recordatorios)_: vistas de **Lista** y **Calendario** (`Mes` con puntos solo `Puntual`; detalle del día y `Semana` separando rutinas semanales debajo), series recurrentes (`RRULE`), **Tipos** con paleta categórica de 10 colores y filtros compartidos, suscripciones `.ics` / `webcal://` cada 12 h, avisos en Telegram con botones (`✓ Hecho` / `Omitir`) y resumen diario opcional por correo HTML.
 - **OnPace** _(conciencia mensual y hábitos)_: cuaderno mensual con matriz cuadriculada de hábitos (vigencia por tramos activos/archivados día a día), gráfico de pulso SVG en vivo con línea escalonada de techo diario cuando cambian los hábitos vigentes, reflexiones diarias, mantra y metas mensuales, y recordatorios suaves por Telegram.
-- **OnCube** _(cronómetro de cubos de Rubik)_: puzzles `3x3` y `2x2` activables sin pérdida de tiempos, generación algorítmica de _scrambles_ por ejes, cronómetro local continuo (`performance.now()` + `requestAnimationFrame`) táctil y con teclado (`Space`), métricas `PB`, `Ao5` (en tarjetas y en vivo en el cronómetro) y `Mo3` en historial completo, más guía y glosario integrados.
+- **OnCube** _(cronómetro de cubos de Rubik)_: puzzles `3x3`, `2x2`, `4x4`, `5x5` y `Pyraminx` activables sin pérdida de tiempos, generación algorítmica de _scrambles_ (ejes, giros anchos `w` y capas/puntas de Pyraminx), cronómetro local continuo (`performance.now()` + `requestAnimationFrame`) táctil y con teclado (`Space`), métricas `PB`, `Ao5` (en tarjetas y en vivo en el cronómetro) y `Mo3` en historial completo, más guía y glosario integrados.
 
 ### Stack y arquitectura
 
@@ -115,7 +115,7 @@ Personal tools often scatter tasks, habits, and utilities across disconnected ap
 
 - **OnTrack** _(tasks, events & reminders)_: **List** and **Calendar** (`Month` with punctual-only preview dots; day detail and `Week` separating weekly routines below), recurring series (`RRULE`), customizable **Types** with a 10-color palette, 12 h `.ics` / `webcal://` calendar sync, Telegram alerts with inline actions (`Done` / `Omit`), and an optional daily HTML email digest.
 - **OnPace** _(monthly mindfulness & habits)_: monthly habit grid with day-accurate active/archived periods, live SVG pulse chart with a subtle stepped daily ceiling line when active habits vary, daily reflections, monthly mantra & goals, and gentle Telegram reminders.
-- **OnCube** _(Rubik's cube timer)_: opt-in `3x3` and `2x2` puzzles without losing historical solves, axis-aware scramble generation, high-precision local continuous timer (`performance.now()` + `requestAnimationFrame`) for touch and keyboard (`Space`), `PB`, live `Ao5` (on cards and inside the timer), `Mo3` in full history, and a built-in guide & glossary.
+- **OnCube** _(Rubik's cube timer)_: opt-in `3x3`, `2x2`, `4x4`, `5x5`, and `Pyraminx` puzzles without losing historical solves, algorithmic scramble generation (axis-aware faces, wide turns, and Pyraminx layers/tips), high-precision local continuous timer (`performance.now()` + `requestAnimationFrame`) for touch and keyboard (`Space`), `PB`, live `Ao5` (on cards and inside the timer), `Mo3` in full history, and a built-in guide & glossary.
 
 ### Quick Start
 
