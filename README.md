@@ -73,16 +73,16 @@ npm run docs:check   # Validar frontmatter y enlaces en docs/
 
 #### Edge Functions (solo en `supabase secrets set`, nunca en el cliente)
 
-| Secreto                                                            | Propósito                                                  | Ejemplo ficticio                     |
-| ------------------------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------ |
-| `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | Inyectados automáticamente por Supabase en Edge Functions  | `https://...` / `eyJ...`             |
-| `TELEGRAM_BOT_TOKEN`                                               | Token de `@essenshell_bot`                                 | `123456:ABC-ejemplo-token`           |
-| `TELEGRAM_WEBHOOK_SECRET`                                          | Validación `X-Telegram-Bot-Api-Secret-Token`               | `whsec_ejemplo_aleatorio`            |
-| `CRON_SECRET`                                                      | Validación `X-Cron-Secret` para `cron-heartbeat`           | `cron_ejemplo_aleatorio`             |
-| `BREVO_API_KEY`                                                    | Envío de correos HTML sobre HTTPS `443`                    | `xkeysib-ejemplo-clave`              |
-| `BREVO_SENDER_EMAIL` / `BREVO_SENDER_NAME`                         | Remitente verificado en Brevo                              | `alertas@ejemplo.com` / `Essenshell` |
-| `GEMINI_API_KEY`                                                   | Clave de Gemini API para captura rápida en `OnTrack`       | `AIzaSyEjemploClaveNoReal`           |
-| `GEMINI_MODEL`                                                     | Modelo opcional de Gemini (por defecto `gemini-3.8-flash`) | `gemini-3.8-flash`                   |
+| Secreto                                                            | Propósito                                                       | Ejemplo ficticio                     |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------ |
+| `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | Inyectados automáticamente por Supabase en Edge Functions       | `https://...` / `eyJ...`             |
+| `TELEGRAM_BOT_TOKEN`                                               | Token de `@essenshell_bot`                                      | `123456:ABC-ejemplo-token`           |
+| `TELEGRAM_WEBHOOK_SECRET`                                          | Validación `X-Telegram-Bot-Api-Secret-Token`                    | `whsec_ejemplo_aleatorio`            |
+| `CRON_SECRET`                                                      | Validación `X-Cron-Secret` para `cron-heartbeat`                | `cron_ejemplo_aleatorio`             |
+| `BREVO_API_KEY`                                                    | Envío de correos HTML sobre HTTPS `443`                         | `xkeysib-ejemplo-clave`              |
+| `BREVO_SENDER_EMAIL` / `BREVO_SENDER_NAME`                         | Remitente verificado en Brevo                                   | `alertas@ejemplo.com` / `Essenshell` |
+| `GEMINI_API_KEY`                                                   | Clave de Gemini API para captura rápida en `OnTrack`            | `AIzaSyEjemploClaveNoReal`           |
+| `GEMINI_MODEL`                                                     | Modelo opcional de Gemini (por defecto `gemini-3.5-flash-lite`) | `gemini-3.5-flash-lite`              |
 
 ### CI/CD y despliegue
 

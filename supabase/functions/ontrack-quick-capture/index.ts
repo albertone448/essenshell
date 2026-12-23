@@ -2,7 +2,7 @@ import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
 import { createAdminClient } from '../_shared/supabaseAdmin.ts';
 import { getAuthenticatedUser } from '../_shared/telegram.ts';
 
-const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const MAX_TEXT_LENGTH = 600;
 const MAX_AUDIO_BASE64_LENGTH = 3_000_000; // ~2.2 MB binary audio
 const GEMINI_TIMEOUT_MS = 25_000;
@@ -204,7 +204,7 @@ const GEMINI_RESPONSE_SCHEMA = {
       description: 'Transcripción limpia cuando la entrada es audio, o null si fue texto.',
     },
   },
-  required: ['kind', 'title', 'alerts'],
+  required: ['kind', 'alerts'],
 };
 
 Deno.serve(async (req) => {
@@ -367,6 +367,8 @@ Deno.serve(async (req) => {
     }
 
     if (!geminiRes.ok) {
+      const errDetail = await geminiRes.text().catch(() => '');
+      console.error('Gemini API error', geminiRes.status, errDetail.slice(0, 400));
       return jsonResponse(
         { error: 'No pudimos interpretar tu solicitud en este momento. Intenta de nuevo.' },
         502,
