@@ -51,6 +51,7 @@ export interface ItemFormModalProps {
   initialKind: OnTrackItemKind;
   initialItem?: OnTrackItem | null;
   initialSeries?: OnTrackSeries | null;
+  initialDraft?: Partial<ItemFormValues> | null;
   initialDate?: string | null;
   activeTypes: readonly OnTrackType[];
   todayIso: string;
@@ -80,6 +81,7 @@ export function ItemFormModal({
   initialKind,
   initialItem,
   initialSeries,
+  initialDraft,
   initialDate,
   activeTypes,
   todayIso,
@@ -96,22 +98,29 @@ export function ItemFormModal({
       ? initialItem.kind
       : mode === 'edit-series' && initialSeries
         ? initialSeries.kind
-        : initialKind;
+        : (initialDraft?.kind ?? initialKind);
 
   const [title, setTitle] = useState(
     mode === 'edit-item'
       ? (initialItem?.title ?? '')
       : mode === 'edit-series'
         ? (initialSeries?.title ?? '')
-        : '',
+        : (initialDraft?.title ?? ''),
   );
-  const initialSeriesRRule = mode === 'edit-series' ? (initialSeries?.rrule ?? null) : null;
+  const initialSeriesRRule =
+    mode === 'edit-series'
+      ? (initialSeries?.rrule ?? null)
+      : mode === 'create'
+        ? (initialDraft?.rrule ?? null)
+        : null;
   const initialStartDate =
     mode === 'edit-item'
       ? (initialItem?.due_date ?? null)
       : mode === 'edit-series'
         ? (initialSeries?.dtstart ?? todayIso)
-        : (initialDate ?? todayIso);
+        : initialDraft && 'dueDate' in initialDraft
+          ? (initialDraft.dueDate ?? null)
+          : (initialDate ?? todayIso);
 
   const initialWeeklyDays = (() => {
     if (initialSeriesRRule && isSimpleWeeklyRule(initialSeriesRRule)) {
@@ -130,14 +139,14 @@ export function ItemFormModal({
       ? (normalizeTimeHHMM(initialItem?.due_time) ?? '')
       : mode === 'edit-series'
         ? (normalizeTimeHHMM(initialSeries?.due_time) ?? '')
-        : '',
+        : (normalizeTimeHHMM(initialDraft?.dueTime) ?? ''),
   );
   const [typeId, setTypeId] = useState<string | null>(
     mode === 'edit-item'
       ? (initialItem?.type_id ?? null)
       : mode === 'edit-series'
         ? (initialSeries?.type_id ?? null)
-        : null,
+        : (initialDraft?.typeId ?? null),
   );
   const [rrule, setRrule] = useState<string | null>(
     initialSeriesRRule && isSimpleWeeklyRule(initialSeriesRRule)
@@ -160,14 +169,14 @@ export function ItemFormModal({
       ? sanitizeAlertsForDueTime(initialItem?.alerts_config ?? [], initialItem?.due_time)
       : mode === 'edit-series'
         ? sanitizeAlertsForDueTime(initialSeries?.alerts_config ?? [], initialSeries?.due_time)
-        : [],
+        : sanitizeAlertsForDueTime(initialDraft?.alertsConfig ?? [], initialDraft?.dueTime ?? null),
   );
   const [notes, setNotes] = useState(
     mode === 'edit-item'
       ? (initialItem?.notes ?? '')
       : mode === 'edit-series'
         ? (initialSeries?.notes ?? '')
-        : '',
+        : (initialDraft?.notes ?? ''),
   );
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);

@@ -27,6 +27,7 @@ import {
   groupItemsForListView,
   UNTYPED_FILTER_ID,
 } from '@/modules/ontrack/utils/listUtils';
+import { sanitizeQuickCaptureDraft } from '@/modules/ontrack/utils/quickCaptureUtils';
 import {
   buildWeeklyRRule,
   classifyCadence,
@@ -1059,5 +1060,136 @@ describe('telegramFormatUtils', () => {
     expect(tricky.html).toContain('Ver detalles &lt;aquí&gt; en');
     expect(tricky.html).toContain('<a href="https://example.com/doc?a=1&amp;b=2">Abrir enlace</a>');
     expect(tricky.plainText).toContain('Enlace: https://example.com/doc?a=1&b=2');
+  });
+});
+
+describe('OnTrack quickCaptureUtils', () => {
+  const activeTypes: OnTrackType[] = [
+    {
+      id: 'type-pagos',
+      user_id: 'user-1',
+      name: 'Pagos',
+      color: 'azul',
+      default_rrule: 'FREQ=MONTHLY',
+      default_time: null,
+      default_alerts: [
+        { unit: 'days', value: 3, at_time: null },
+        { unit: 'days', value: 0, at_time: null },
+      ],
+      archived_at: null,
+      created_at: '2026-12-01T00:00:00Z',
+      updated_at: '2026-12-01T00:00:00Z',
+    },
+    {
+      id: 'type-archived',
+      user_id: 'user-1',
+      name: 'Antiguo',
+      color: 'naranja',
+      default_rrule: null,
+      default_time: null,
+      default_alerts: [],
+      archived_at: '2026-12-05T00:00:00Z',
+      created_at: '2026-12-01T00:00:00Z',
+      updated_at: '2026-12-05T00:00:00Z',
+    },
+  ];
+
+  it('sanitizes a complete AI payload and preserves explicit alerts and RRULE', () => {
+    const draft = sanitizeQuickCaptureDraft(
+      {
+        kind: 'task',
+        title: '  Pedido   Coca-Cola  ',
+        due_date: '2026-12-24',
+        due_time: '08:00:00',
+        type_id: 'type-pagos',
+        rrule: 'RRULE:FREQ=WEEKLY;BYDAY=TH',
+        alerts: [
+          { unit: 'minutes', value: 30, at_time: null },
+          { unit: 'minutes', value: 30, at_time: null },
+          { unit: 'days', value: 0, at_time: '07:00' },
+        ],
+        notes: 'Pedir 2 cajas grandes',
+        transcript: 'Necesito que me registres hacer el pedido de la coca mañana a las 8',
+      },
+      { activeTypes, todayIso: '2026-12-23' },
+    );
+
+    expect(draft).toEqual({
+      kind: 'task',
+      title: 'Pedido Coca-Cola',
+      dueDate: '2026-12-24',
+      dueTime: '08:00',
+      typeId: 'type-pagos',
+      rrule: 'FREQ=WEEKLY;BYDAY=TH',
+      alertsConfig: [
+        { unit: 'minutes', value: 30, at_time: null },
+        { unit: 'days', value: 0, at_time: '07:00' },
+      ],
+      notes: 'Pedir 2 cajas grandes',
+      transcript: 'Necesito que me registres hacer el pedido de la coca mañana a las 8',
+    });
+  });
+
+  it('enforces OnTrack invariants: events always dated, no minute/hour alerts without dueTime, invalid IDs/RRULEs dropped', () => {
+    const draft = sanitizeQuickCaptureDraft(
+      {
+        kind: 'event',
+        title: 'Examen de Cálculo',
+        due_date: null,
+        due_time: null,
+        type_id: 'type-archived',
+        rrule: 'NOT_A_VALID_RRULE',
+        alerts: [
+          { unit: 'hours', value: 1, at_time: null },
+          { unit: 'minutes', value: 15, at_time: null },
+          { unit: 'days', value: 1, at_time: '14:30' },
+        ],
+        notes: '   ',
+      },
+      { activeTypes, todayIso: '2026-12-23' },
+    );
+
+    expect(draft).toEqual({
+      kind: 'event',
+      title: 'Examen de Cálculo',
+      dueDate: '2026-12-23',
+      dueTime: null,
+      typeId: null,
+      rrule: null,
+      alertsConfig: [{ unit: 'days', value: 1, at_time: '14:30' }],
+      notes: null,
+      transcript: null,
+    });
+  });
+
+  it('inherits active type default_alerts when model omits alerts on a dated item', () => {
+    const draft = sanitizeQuickCaptureDraft(
+      {
+        kind: 'task',
+        title: 'Pagar recibo de electricidad',
+        due_date: '2026-12-28',
+        due_time: null,
+        type_id: 'type-pagos',
+        rrule: null,
+        alerts: [],
+      },
+      { activeTypes, todayIso: '2026-12-23' },
+    );
+
+    expect(draft?.typeId).toBe('type-pagos');
+    expect(draft?.alertsConfig).toEqual([
+      { unit: 'days', value: 3, at_time: null },
+      { unit: 'days', value: 0, at_time: null },
+    ]);
+  });
+
+  it('returns null when title is empty or missing', () => {
+    expect(
+      sanitizeQuickCaptureDraft(
+        { kind: 'task', title: '   ' },
+        { activeTypes, todayIso: '2026-12-23' },
+      ),
+    ).toBeNull();
+    expect(sanitizeQuickCaptureDraft(null, { activeTypes, todayIso: '2026-12-23' })).toBeNull();
   });
 });

@@ -43,6 +43,7 @@ export default function ModuleRoute() {
   }
 
   const ModuleScreen = moduleDefinition.Screen;
+  const QuickAction = moduleDefinition.QuickAction;
 
   return (
     <ScreenContainer
@@ -52,6 +53,7 @@ export default function ModuleRoute() {
           ? { maxWidth: moduleDefinition.contentMaxWidth }
           : undefined
       }
+      overlay={QuickAction ? <QuickAction /> : undefined}
     >
       <ModuleScreen />
     </ScreenContainer>

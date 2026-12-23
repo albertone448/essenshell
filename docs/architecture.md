@@ -55,7 +55,7 @@ description: Diseño del monolito modular de Essenshell, capas de código, model
 
 ## Módulos activos (Miniapps)
 
-- **OnTrack (`ontrack`):** gestión de tareas, eventos y recordatorios con vistas `Lista` y `Calendario` (`Mes` con puntos estrictamente `Puntual`; detalle de día y `Semana` separando rutinas semanales debajo), series recurrentes (`rrule@2.8.1`), Tipos con paleta categórica de 10 colores, suscripciones `.ics` / `webcal://` cada 12 h, avisos por Telegram con botones `✓ Hecho` / `Omitir` y resumen diario opcional por correo HTML.
+- **OnTrack (`ontrack`):** gestión de tareas, eventos y recordatorios con vistas `Lista` y `Calendario` (`Mes` con puntos estrictamente `Puntual`; detalle de día y `Semana` separando rutinas semanales debajo), captura rápida en lenguaje natural por voz o texto con confirmación previa (`ontrack-quick-capture` vía Gemini API), series recurrentes (`rrule@2.8.1`), Tipos con paleta categórica de 10 colores, suscripciones `.ics` / `webcal://` cada 12 h, avisos por Telegram con botones `✓ Hecho` / `Omitir` y resumen diario opcional por correo HTML.
 - **OnPace (`onpace`):** cuaderno mensual con matriz cuadriculada de hábitos, vigencia día a día por tramos semiabiertos `[started_on, ended_on)`, gráfico de pulso SVG (`PulseChart`) con línea escalonada de techo diario cuando cambian los hábitos vigentes, reflexiones diarias, mantra y metas mensuales, más recordatorios suaves por Telegram.
 - **OnCube (`oncube`):** cronómetro personal para cubos de Rubik (`3x3`, `2x2`, `4x4`, `5x5` y `Pyraminx` activables sin borrar tiempos), generación algorítmica extensible de *scrambles* (ejes, movimientos anchos `w` y capas/puntas de Pyraminx), cronómetro local de alta precisión (`performance.now()` + `requestAnimationFrame`) en modal a pantalla completa (táctil + `Space`), métricas `PB`, `Ao5` (en tarjetas y en vivo en el cronómetro) y `Mo3` en historial completo, más guía interactiva.
 
@@ -81,6 +81,7 @@ Todas las tablas con datos de usuario incluyen `user_id` (FK a `auth.users(id) o
 | `telegram-unlink` | JWT obligatorio | Desvincula `telegram_chat_id` del perfil del usuario. |
 | `telegram-webhook` | Secreto `X-Telegram-Bot-Api-Secret-Token` | Procesa `/start <código>` y callbacks inline (`ot:done:<id>`, `ot:omit:<id>`). |
 | `ontrack-sync-ics` | JWT obligatorio | Sincroniza manualmente una suscripción `.ics` / `webcal://` con protección SSRF. |
+| `ontrack-quick-capture` | JWT obligatorio | Interpreta texto o audio en español mediante Gemini API (`responseSchema` JSON) usando `profiles.timezone` y `ontrack_types` activos para proponer un borrador de `OnTrack`. |
 | `cron-heartbeat` | Secreto `X-Cron-Secret` | Invocada cada 2 min por `cron-job.org`: despacha alertas Telegram, caduca diarias, extiende horizonte a 90 días, envía correos diarios (Brevo HTTPS `443`), sincroniza `.ics` cada 12 h, despacha recordatorios de `OnPace` y evita la pausa por inactividad de Supabase Free. |
 
 ## Documentos relacionados

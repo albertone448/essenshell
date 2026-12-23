@@ -1,4 +1,4 @@
-import { type PropsWithChildren } from 'react';
+import { type PropsWithChildren, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { type Edge, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,6 +8,8 @@ export interface ScreenContainerProps extends PropsWithChildren {
   scroll?: boolean;
   edges?: Edge[];
   contentStyle?: ViewStyle;
+  /** Optional viewport-pinned overlay (e.g. module quick-action FAB) rendered outside ScrollView. */
+  overlay?: ReactNode;
 }
 
 /** Root screen wrapper enforcing background color, safe areas, responsive gutter, and max width. */
@@ -15,6 +17,7 @@ export function ScreenContainer({
   scroll = true,
   edges = ['top', 'bottom', 'left', 'right'],
   contentStyle,
+  overlay,
   children,
 }: ScreenContainerProps) {
   const { colors } = useTheme();
@@ -48,6 +51,7 @@ export function ScreenContainer({
       ) : (
         <View style={styles.flex}>{innerContent}</View>
       )}
+      {overlay}
     </SafeAreaView>
   );
 }

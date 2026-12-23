@@ -3,7 +3,7 @@
     "name": "Essenshell",
     "slug": "essenshell",
     "scheme": "essenshell",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/brand/icon-1024.png",
@@ -38,7 +38,14 @@
         }
       ],
       "expo-font",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Permite que Essenshell use el micrófono para dictar tareas y eventos en OnTrack.",
+          "enableBackgroundRecording": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

@@ -23,51 +23,56 @@ export function HomeScreen() {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [summaries, setSummaries] = useState<Record<string, ModuleHomeSummary>>({});
 
+  const loadSummaries = useCallback(async () => {
+    const entries = await Promise.all(
+      activeModules.map(async (mod) => {
+        if (!mod.definition.getHomeSummary) {
+          return null;
+        }
+        try {
+          const summary = await mod.definition.getHomeSummary();
+          return [mod.definition.id, summary] as const;
+        } catch {
+          return null;
+        }
+      }),
+    );
+
+    const next: Record<string, ModuleHomeSummary> = {};
+    for (const entry of entries) {
+      if (entry) {
+        next[entry[0]] = entry[1];
+      }
+    }
+    setSummaries(next);
+  }, [activeModules]);
+
   useFocusEffect(
     useCallback(() => {
-      let isActive = true;
-
-      async function loadSummaries() {
-        const entries = await Promise.all(
-          activeModules.map(async (mod) => {
-            if (!mod.definition.getHomeSummary) {
-              return null;
-            }
-            try {
-              const summary = await mod.definition.getHomeSummary();
-              return [mod.definition.id, summary] as const;
-            } catch {
-              return null;
-            }
-          }),
-        );
-
-        if (!isActive) {
-          return;
-        }
-
-        const next: Record<string, ModuleHomeSummary> = {};
-        for (const entry of entries) {
-          if (entry) {
-            next[entry[0]] = entry[1];
-          }
-        }
-        setSummaries(next);
-      }
-
       void loadSummaries();
-
-      return () => {
-        isActive = false;
-      };
-    }, [activeModules]),
+    }, [loadSummaries]),
   );
+
+  const quickActionsOverlay = activeModules.map((mod) => {
+    const QuickAction = mod.definition.QuickAction;
+    if (!QuickAction) {
+      return null;
+    }
+    return (
+      <QuickAction
+        key={mod.definition.id}
+        onCreated={() => {
+          void loadSummaries();
+        }}
+      />
+    );
+  });
 
   const isTwoColumn = width >= tokens.breakpoint.medium;
   const seasonalGreeting = getSeasonalHomeGreeting(season, profile?.display_name);
 
   return (
-    <ScreenContainer edges={['top', 'left', 'right']}>
+    <ScreenContainer edges={['top', 'left', 'right']} overlay={quickActionsOverlay}>
       <View style={styles.container}>
         <View style={styles.header}>
           <View style={styles.headerCopy}>
