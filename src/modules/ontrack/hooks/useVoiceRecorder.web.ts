@@ -96,13 +96,7 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const audioTrack = stream.getAudioTracks()[0];
       setInputLabel(audioTrack?.label?.trim() || null);
       const mimeType = pickSupportedWebMimeType();
