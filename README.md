@@ -14,7 +14,7 @@ Las herramientas personales suelen dispersar tareas, hábitos y utilidades en ap
 
 ### Miniapps actuales (`src/modules/`)
 
-- **OnTrack** _(tareas, eventos y recordatorios)_: vistas de **Lista** y **Calendario** (`Mes` con puntos solo `Puntual`; detalle del día y `Semana` separando rutinas semanales debajo), series recurrentes (`RRULE`), **Tipos** con paleta categórica de 10 colores y filtros compartidos, suscripciones `.ics` / `webcal://` cada 12 h, avisos en Telegram con botones (`✓ Hecho` / `Omitir`) y resumen diario opcional por correo HTML.
+- **OnTrack** _(tareas, eventos y recordatorios)_: vistas de **Lista** y **Calendario** (`Mes` con puntos solo `Puntual`; detalle del día y `Semana` separando rutinas semanales debajo), **captura rápida por voz o texto** con confirmación previa (Gemini API vía Edge Function), series recurrentes (`RRULE`), **Tipos** con paleta categórica de 10 colores y filtros compartidos, suscripciones `.ics` / `webcal://` cada 12 h, avisos en Telegram con botones (`✓ Hecho` / `Omitir`) y resumen diario opcional por correo HTML.
 - **OnPace** _(conciencia mensual y hábitos)_: cuaderno mensual con matriz cuadriculada de hábitos (vigencia por tramos activos/archivados día a día), gráfico de pulso SVG en vivo con línea escalonada de techo diario cuando cambian los hábitos vigentes, reflexiones diarias, mantra y metas mensuales, y recordatorios suaves por Telegram.
 - **OnCube** _(cronómetro de cubos de Rubik)_: puzzles `3x3`, `2x2`, `4x4`, `5x5` y `Pyraminx` activables sin pérdida de tiempos, generación algorítmica de _scrambles_ (ejes, giros anchos `w` y capas/puntas de Pyraminx), cronómetro local continuo (`performance.now()` + `requestAnimationFrame`) táctil y con teclado (`Space`), métricas `PB`, `Ao5` (en tarjetas y en vivo en el cronómetro) y `Mo3` en historial completo, más guía y glosario integrados.
 
@@ -73,14 +73,16 @@ npm run docs:check   # Validar frontmatter y enlaces en docs/
 
 #### Edge Functions (solo en `supabase secrets set`, nunca en el cliente)
 
-| Secreto                                                            | Propósito                                                 | Ejemplo ficticio                     |
-| ------------------------------------------------------------------ | --------------------------------------------------------- | ------------------------------------ |
-| `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | Inyectados automáticamente por Supabase en Edge Functions | `https://...` / `eyJ...`             |
-| `TELEGRAM_BOT_TOKEN`                                               | Token de `@essenshell_bot`                                | `123456:ABC-ejemplo-token`           |
-| `TELEGRAM_WEBHOOK_SECRET`                                          | Validación `X-Telegram-Bot-Api-Secret-Token`              | `whsec_ejemplo_aleatorio`            |
-| `CRON_SECRET`                                                      | Validación `X-Cron-Secret` para `cron-heartbeat`          | `cron_ejemplo_aleatorio`             |
-| `BREVO_API_KEY`                                                    | Envío de correos HTML sobre HTTPS `443`                   | `xkeysib-ejemplo-clave`              |
-| `BREVO_SENDER_EMAIL` / `BREVO_SENDER_NAME`                         | Remitente verificado en Brevo                             | `alertas@ejemplo.com` / `Essenshell` |
+| Secreto                                                            | Propósito                                                       | Ejemplo ficticio                     |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------ |
+| `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | Inyectados automáticamente por Supabase en Edge Functions       | `https://...` / `eyJ...`             |
+| `TELEGRAM_BOT_TOKEN`                                               | Token de `@essenshell_bot`                                      | `123456:ABC-ejemplo-token`           |
+| `TELEGRAM_WEBHOOK_SECRET`                                          | Validación `X-Telegram-Bot-Api-Secret-Token`                    | `whsec_ejemplo_aleatorio`            |
+| `CRON_SECRET`                                                      | Validación `X-Cron-Secret` para `cron-heartbeat`                | `cron_ejemplo_aleatorio`             |
+| `BREVO_API_KEY`                                                    | Envío de correos HTML sobre HTTPS `443`                         | `xkeysib-ejemplo-clave`              |
+| `BREVO_SENDER_EMAIL` / `BREVO_SENDER_NAME`                         | Remitente verificado en Brevo                                   | `alertas@ejemplo.com` / `Essenshell` |
+| `GEMINI_API_KEY`                                                   | Clave de Gemini API para captura rápida en `OnTrack`            | `AIzaSyEjemploClaveNoReal`           |
+| `GEMINI_MODEL`                                                     | Modelo opcional de Gemini (por defecto `gemini-3.5-flash-lite`) | `gemini-3.5-flash-lite`              |
 
 ### CI/CD y despliegue
 
@@ -113,7 +115,7 @@ Personal tools often scatter tasks, habits, and utilities across disconnected ap
 
 ### Current Miniapps (`src/modules/`)
 
-- **OnTrack** _(tasks, events & reminders)_: **List** and **Calendar** (`Month` with punctual-only preview dots; day detail and `Week` separating weekly routines below), recurring series (`RRULE`), customizable **Types** with a 10-color palette, 12 h `.ics` / `webcal://` calendar sync, Telegram alerts with inline actions (`Done` / `Omit`), and an optional daily HTML email digest.
+- **OnTrack** _(tasks, events & reminders)_: **List** and **Calendar** (`Month` with punctual-only preview dots; day detail and `Week` separating weekly routines below), **voice & text quick capture** with mandatory preview (Gemini API via Edge Function), recurring series (`RRULE`), customizable **Types** with a 10-color palette, 12 h `.ics` / `webcal://` calendar sync, Telegram alerts with inline actions (`Done` / `Omit`), and an optional daily HTML email digest.
 - **OnPace** _(monthly mindfulness & habits)_: monthly habit grid with day-accurate active/archived periods, live SVG pulse chart with a subtle stepped daily ceiling line when active habits vary, daily reflections, monthly mantra & goals, and gentle Telegram reminders.
 - **OnCube** _(Rubik's cube timer)_: opt-in `3x3`, `2x2`, `4x4`, `5x5`, and `Pyraminx` puzzles without losing historical solves, algorithmic scramble generation (axis-aware faces, wide turns, and Pyraminx layers/tips), high-precision local continuous timer (`performance.now()` + `requestAnimationFrame`) for touch and keyboard (`Space`), `PB`, live `Ao5` (on cards and inside the timer), `Mo3` in full history, and a built-in guide & glossary.
 

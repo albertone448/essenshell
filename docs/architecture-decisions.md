@@ -66,6 +66,13 @@ Este documento resume las decisiones técnicas estructurales implementadas en el
 - **Decisión:** Ejecutar el cronómetro en memoria dentro de un `Modal` a pantalla completa (`TimerModal.tsx`) con un subcomponente memoizado `LiveClockDisplay` dirigido por `performance.now()` y `requestAnimationFrame`, listeners de teclado Web en fase `capture`, e inserción en `oncube_solves` únicamente al pulsar **Guardar** (conservando el tiempo intacto para reintento si falla la red).
 - **Consecuencias:** Cero llamadas de red durante la toma, sin saltos de renderizado ni interferencia con el `ScrollView` del shell.
 
+## ADR-009 · Captura rápida en lenguaje natural (voz + texto) en `OnTrack` vía Gemini API en Edge Function
+
+- **Estado:** Aceptado
+- **Contexto:** Crear una tarea o evento desde el celular llenando manualmente varios selectores introduce fricción cotidiana; se busca dictar o escribir una frase natural sin exponer claves de IA en el cliente, sin acoplar `core/` a `OnTrack` y sin guardar registros a ciegas.
+- **Decisión:** Exponer un FAB opcional mediante `ModuleDefinition.QuickAction` (`OnTrackQuickCaptureFab`) renderizado en `Inicio` y dentro de `OnTrack` como `overlay` de `ScreenContainer`. En Android se graba audio ligero `.m4a` con `expo-audio` + `expo-file-system` (subiendo `app.json` a `0.2.0` para EAS Build) y en Web con `MediaRecorder` (`useVoiceRecorder.web.ts`). La Edge Function `ontrack-quick-capture` consulta en servidor `profiles.timezone` y `ontrack_types` activos, llama a Gemini REST API (`gemini-3.5-flash-lite` configurable por `GEMINI_MODEL`, `GEMINI_API_KEY` en secretos) con `responseSchema` JSON estricto, y el cliente sanitiza determinísticamente el borrador (`quickCaptureUtils.ts`) antes de exigir confirmación previa (*human-in-the-loop*) o edición en `ItemFormModal`.
+- **Consecuencias:** El cliente nunca toca secretos de IA ni acopla el shell a tablas de `OnTrack`, el formulario manual queda intacto como respaldo ante fallos o límites de cuota, y el soporte de voz nativa en Android requiere un nuevo EAS Build (`0.2.0`) una única vez.
+
 ## Documentos relacionados
 
 - [Arquitectura del Sistema](./architecture.md)

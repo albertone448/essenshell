@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useAuth } from '@/core/auth';
+import { subscribeOnTrackDataChanged } from '@/modules/ontrack/services/ontrackEvents';
 import {
   archiveType,
   createItemOrSeries,
@@ -99,6 +100,12 @@ export function useOnTrackData() {
       isMounted = false;
     };
   }, [user]);
+
+  useEffect(() => {
+    return subscribeOnTrackDataChanged(() => {
+      void refresh();
+    });
+  }, [refresh]);
 
   const typesById = useMemo(() => new Map(types.map((t) => [t.id, t])), [types]);
   const subscriptionsById = useMemo(

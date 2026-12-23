@@ -1,3 +1,4 @@
+import { OnTrackQuickCaptureFab } from '@/modules/ontrack/components/OnTrackQuickCaptureFab';
 import { OnTrackScreen } from '@/modules/ontrack/components/OnTrackScreen';
 import { OnTrackIcon } from '@/modules/ontrack/OnTrackIcon';
 import { getOnTrackHomeSummary } from '@/modules/ontrack/services/ontrackHomeSummary';
@@ -13,4 +14,5 @@ export const ontrackModule: ModuleDefinition = {
   telegramTag: 'OnTrack',
   Screen: OnTrackScreen,
   getHomeSummary: getOnTrackHomeSummary,
+  QuickAction: OnTrackQuickCaptureFab,
 };

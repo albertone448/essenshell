@@ -54,7 +54,7 @@ Edita `.env.local` con los valores públicos de tu proyecto de Supabase (disponi
 | `EXPO_PUBLIC_SUPABASE_URL` | URL base del proyecto Supabase | `https://abcdefghijklmnop.supabase.co` |
 | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clave pública cliente (Publishable / Anon) | `sb_publishable_ejemplo_no_secreto` |
 
-> **Seguridad:** nunca coloques claves `service_role`, tokens de Telegram, `BREVO_API_KEY` ni contraseñas SMTP en `.env.local` ni en ningún archivo con prefijo `EXPO_PUBLIC_`.
+> **Seguridad:** nunca coloques claves `service_role`, tokens de Telegram, `BREVO_API_KEY`, `GEMINI_API_KEY` ni contraseñas SMTP en `.env.local` ni en ningún archivo con prefijo `EXPO_PUBLIC_`.
 
 ## Ejecución en local
 

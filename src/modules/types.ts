@@ -26,6 +26,8 @@ export interface ModuleDefinition {
   contentMaxWidth?: number;
   /** Optional public summary interface displayed on the Home card. */
   getHomeSummary?: () => Promise<ModuleHomeSummary>;
+  /** Optional floating quick-action overlay rendered on Home and inside the module when active. */
+  QuickAction?: ComponentType<{ onCreated?: () => void }>;
 }
 
 export interface UserModulePreference {

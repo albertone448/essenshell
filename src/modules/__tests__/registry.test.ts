@@ -1,10 +1,23 @@
 import { getAllModules, getModuleById, MODULE_REGISTRY } from '@/modules/registry';
 
+jest.mock('expo-audio', () => ({
+  RecordingPresets: { LOW_QUALITY: {} },
+  requestRecordingPermissionsAsync: jest.fn(),
+  setAudioModeAsync: jest.fn(),
+  useAudioRecorder: jest.fn(),
+  useAudioRecorderState: jest.fn(() => ({ isRecording: false, durationMillis: 0 })),
+}));
+
+jest.mock('expo-file-system', () => ({
+  File: jest.fn(),
+}));
+
 describe('module registry', () => {
   it('registers production modules with unique identifiers and routes', () => {
     const modules = getAllModules();
     expect(modules.length).toBeGreaterThanOrEqual(3);
     expect(getModuleById('ontrack')).toBeDefined();
+    expect(typeof getModuleById('ontrack')?.QuickAction).toBe('function');
     expect(getModuleById('onpace')).toBeDefined();
     expect(getModuleById('oncube')).toBeDefined();
 
