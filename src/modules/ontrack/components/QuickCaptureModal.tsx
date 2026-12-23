@@ -78,6 +78,7 @@ export function QuickCaptureModal({
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [draft, setDraft] = useState<OnTrackQuickCaptureDraft | null>(null);
+  const [typePickerOpen, setTypePickerOpen] = useState(false);
 
   const autoStoppedRef = useRef(false);
 
@@ -183,6 +184,17 @@ export function QuickCaptureModal({
         dueDate: nextDate,
       };
     });
+  };
+
+  const handleSelectType = (nextTypeId: string | null) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        typeId: nextTypeId,
+      };
+    });
+    setTypePickerOpen(false);
   };
 
   const handleConfirmSave = async () => {
@@ -480,8 +492,14 @@ export function QuickCaptureModal({
                       </AppText>
                     </View>
 
-                    {/* Type */}
-                    <View style={styles.metaRow}>
+                    {/* Type (tap to change inline in 1 tap) */}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Cambiar tipo"
+                      disabled={saving || activeTypes.length === 0}
+                      onPress={() => setTypePickerOpen((prev) => !prev)}
+                      style={styles.metaRow}
+                    >
                       <Tag
                         size={tokens.icon.size.sm}
                         strokeWidth={tokens.icon.strokeWidth}
@@ -497,7 +515,58 @@ export function QuickCaptureModal({
                           Sin tipo
                         </AppText>
                       )}
-                    </View>
+                      {activeTypes.length > 0 ? (
+                        <AppText variant="caption" tone="brand" style={styles.changeTypeHint}>
+                          Cambiar
+                        </AppText>
+                      ) : null}
+                    </Pressable>
+
+                    {typePickerOpen && activeTypes.length > 0 ? (
+                      <View style={styles.typeChipsWrap}>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => handleSelectType(null)}
+                          style={[
+                            styles.typeChip,
+                            {
+                              backgroundColor:
+                                draft.typeId === null ? colors['brand-subtle'] : colors.surface,
+                              borderColor:
+                                draft.typeId === null ? colors.brand : colors['border-subtle'],
+                            },
+                          ]}
+                        >
+                          <AppText
+                            variant="caption"
+                            tone={draft.typeId === null ? 'brand' : 'secondary'}
+                          >
+                            Sin tipo
+                          </AppText>
+                        </Pressable>
+                        {activeTypes.map((typeItem) => {
+                          const swatch = resolveCategorySwatch(typeItem.color, colorScheme);
+                          const selected = draft.typeId === typeItem.id;
+                          return (
+                            <Pressable
+                              key={typeItem.id}
+                              accessibilityRole="button"
+                              onPress={() => handleSelectType(typeItem.id)}
+                              style={[
+                                styles.typeChip,
+                                {
+                                  backgroundColor: selected ? swatch.tint : colors.surface,
+                                  borderColor: selected ? swatch.strong : colors['border-subtle'],
+                                },
+                              ]}
+                            >
+                              <View style={[styles.typeDot, { backgroundColor: swatch.strong }]} />
+                              <AppText variant="caption">{typeItem.name}</AppText>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    ) : null}
 
                     {/* Recurrence */}
                     {draft.rrule ? (
@@ -586,6 +655,7 @@ export function QuickCaptureModal({
                       }
                       onPress={() => {
                         setErrorMessage(null);
+                        setTypePickerOpen(false);
                         setDraft(null);
                       }}
                       style={styles.flexOne}
@@ -783,6 +853,25 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: tokens.radius.full,
+  },
+  changeTypeHint: {
+    marginLeft: 'auto',
+  },
+  typeChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: tokens.space['2'],
+    paddingLeft: tokens.space['6'],
+  },
+  typeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.space['2'],
+    borderWidth: tokens.border.hairline,
+    borderRadius: tokens.radius.full,
+    paddingHorizontal: tokens.space['3'],
+    paddingVertical: tokens.space['1'],
+    minHeight: 32,
   },
   notesBox: {
     padding: tokens.space['3'],
