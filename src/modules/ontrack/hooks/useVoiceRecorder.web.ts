@@ -44,6 +44,7 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
 
   const [isRecording, setIsRecording] = useState(false);
   const [durationMs, setDurationMs] = useState(0);
+  const [inputLabel, setInputLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -95,7 +96,15 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      const audioTrack = stream.getAudioTracks()[0];
+      setInputLabel(audioTrack?.label?.trim() || null);
       const mimeType = pickSupportedWebMimeType();
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
 
@@ -205,6 +214,7 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
     isRecording,
     durationMs,
     isSupported,
+    inputLabel,
     error,
     startRecording,
     stopRecording,

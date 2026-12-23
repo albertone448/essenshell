@@ -128,6 +128,7 @@ export function useVoiceRecorder(): UseVoiceRecorderReturn {
     isRecording: recorderState.isRecording,
     durationMs: recorderState.durationMillis,
     isSupported: true,
+    inputLabel: null,
     error,
     startRecording,
     stopRecording,

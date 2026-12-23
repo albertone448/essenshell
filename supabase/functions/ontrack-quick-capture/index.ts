@@ -2,7 +2,7 @@ import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
 import { createAdminClient } from '../_shared/supabaseAdmin.ts';
 import { getAuthenticatedUser } from '../_shared/telegram.ts';
 
-const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 const MAX_TEXT_LENGTH = 600;
 const MAX_AUDIO_BASE64_LENGTH = 3_000_000; // ~2.2 MB binary audio
 const GEMINI_TIMEOUT_MS = 25_000;
@@ -128,7 +128,10 @@ function buildSystemInstruction(params: {
     '  REGLA CRÍTICA DE AVISOS: nunca generes avisos en "minutes" ni "hours" si due_time es null. Si el usuario no pidió avisos explícitos, devuelve [].',
     '- notes: detalles adicionales limpios o null.',
     params.isAudio
-      ? '- transcript: transcripción breve y limpia de lo que escuchaste en el audio en español.'
+      ? [
+          '- transcript: transcripción literal breve en español de lo que escuchaste en el audio.',
+          '- REGLA ANTI-ALUCINACIÓN EN AUDIO: si el audio es silencio, ruido de fondo, estática o no se entiende una frase clara en español, NO inventes ni adivines ninguna tarea ni evento: devuelve title: null y transcript: null.',
+        ].join('\n')
       : '- transcript: null.',
   ].join('\n');
 }
@@ -144,7 +147,9 @@ const GEMINI_RESPONSE_SCHEMA = {
     },
     title: {
       type: 'STRING',
-      description: 'Título corto, limpio y normalizado sin muletillas, fechas ni horas.',
+      nullable: true,
+      description:
+        'Título corto, limpio y normalizado sin muletillas, fechas ni horas; null si el audio es silencio o no se entiende.',
     },
     due_date: {
       type: 'STRING',
@@ -391,7 +396,11 @@ Deno.serve(async (req) => {
 
     if (!parsed || typeof parsed.title !== 'string' || !parsed.title.trim()) {
       return jsonResponse(
-        { error: 'No detectamos una tarea o evento claro. Prueba con una frase más concreta.' },
+        {
+          error: isAudio
+            ? 'No escuchamos una voz clara en el audio. Revisa qué micrófono está seleccionado e intenta de nuevo.'
+            : 'No detectamos una tarea o evento claro. Prueba con una frase más concreta.',
+        },
         422,
       );
     }

@@ -314,6 +314,11 @@ export function QuickCaptureModal({
                           {formatRecordingTimer(recorder.durationMs)}
                         </AppText>
                       </View>
+                      {recorder.inputLabel ? (
+                        <AppText variant="caption" tone="tertiary" numberOfLines={1}>
+                          Micrófono: {recorder.inputLabel}
+                        </AppText>
+                      ) : null}
                       <View style={styles.recordingActions}>
                         <Button
                           label="Cancelar"
