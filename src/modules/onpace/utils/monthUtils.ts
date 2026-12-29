@@ -236,3 +236,41 @@ export function filterHabitsForDate(
     .filter((h) => isHabitActiveOnDate(periodsByHabit.get(h.id), isoDate))
     .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name, 'es'));
 }
+
+/**
+ * Computes the initial horizontal scroll offset for the monthly matrix so today's column
+ * starts comfortably visible near the right edge (with 1 trailing column of breathing room)
+ * whenever the grid overflows its viewport in the current month.
+ * Returns 0 for past/other months or when the full month already fits without scrolling.
+ */
+export function computeInitialMatrixScrollX(params: {
+  monthStartIso: string;
+  todayIso: string;
+  daysInMonth: number;
+  contentWidth: number;
+  viewportWidth: number;
+}): number {
+  const { monthStartIso, todayIso, daysInMonth, contentWidth, viewportWidth } = params;
+  if (
+    daysInMonth <= 0 ||
+    contentWidth <= 0 ||
+    viewportWidth <= 0 ||
+    contentWidth <= viewportWidth
+  ) {
+    return 0;
+  }
+
+  if (todayIso.slice(0, 7) !== monthStartIso.slice(0, 7)) {
+    return 0;
+  }
+
+  const todayDay = Number(todayIso.slice(8, 10));
+  if (!Number.isFinite(todayDay) || todayDay < 1 || todayDay > daysInMonth) {
+    return 0;
+  }
+
+  const colWidth = contentWidth / daysInMonth;
+  const targetRightEdge = (todayDay + 1) * colWidth;
+  const maxScrollX = contentWidth - viewportWidth;
+  return Math.max(0, Math.min(maxScrollX, Math.round(targetRightEdge - viewportWidth)));
+}

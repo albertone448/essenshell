@@ -5,7 +5,7 @@ import {
   MoreHorizontal,
   SlidersHorizontal,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -24,7 +24,11 @@ import { MonthlyGoalsCard } from '@/modules/onpace/components/MonthlyGoalsCard';
 import { PulseChart, PulseChartYAxis } from '@/modules/onpace/components/PulseChart';
 import { TodayMobileView } from '@/modules/onpace/components/TodayMobileView';
 import { useOnPaceMonth } from '@/modules/onpace/hooks/useOnPaceMonth';
-import { formatMonthTitleEs, getDaysInMonth } from '@/modules/onpace/utils/monthUtils';
+import {
+  computeInitialMatrixScrollX,
+  formatMonthTitleEs,
+  getDaysInMonth,
+} from '@/modules/onpace/utils/monthUtils';
 import { buildMonthlyPulseSeries } from '@/modules/onpace/utils/pulseUtils';
 import { AppText, Button, StatusBadge, SurfaceCard } from '@/shared/ui';
 
@@ -49,7 +53,12 @@ export function OnPaceScreen() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [desktopGridWidth, setDesktopGridWidth] = useState(0);
+  const [mobileViewportWidth, setMobileViewportWidth] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const mobileMatrixScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const desktopMatrixScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const lastAutoScrollKeyRef = useRef<string | null>(null);
 
   // On web, keep horizontal scrollbars hidden at rest and reveal a thin themed bar on hover.
   useEffect(() => {
@@ -110,6 +119,71 @@ export function OnPaceScreen() {
   const desktopNeedsScroll = desktopGridWidth > 0 && desktopGridWidth < desktopMinGridWidth;
   const effectiveDesktopGridWidth = desktopNeedsScroll ? desktopMinGridWidth : desktopGridWidth;
   const readOnlyMonth = !data.isCurrentMonth;
+
+  // Auto-scroll overflowing monthly matrices so today's column starts in view for the current month.
+  useEffect(() => {
+    if (data.loading || !snapshot) {
+      return;
+    }
+
+    if (isMobile) {
+      if (mobileTab !== 'month') {
+        lastAutoScrollKeyRef.current = null;
+        return;
+      }
+      if (mobileViewportWidth <= 0) {
+        return;
+      }
+      const key = `mobile:${data.monthStart}:${mobileViewportWidth}`;
+      if (lastAutoScrollKeyRef.current === key) {
+        return;
+      }
+      const targetX = computeInitialMatrixScrollX({
+        monthStartIso: data.monthStart,
+        todayIso: data.todayIso,
+        daysInMonth,
+        contentWidth: mobileGridWidth,
+        viewportWidth: mobileViewportWidth,
+      });
+      lastAutoScrollKeyRef.current = key;
+      const frame = requestAnimationFrame(() => {
+        mobileMatrixScrollRef.current?.scrollTo({ x: targetX, animated: false });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+
+    if (desktopNeedsScroll && desktopGridWidth > 0) {
+      const key = `desktop:${data.monthStart}:${desktopGridWidth}`;
+      if (lastAutoScrollKeyRef.current === key) {
+        return;
+      }
+      const targetX = computeInitialMatrixScrollX({
+        monthStartIso: data.monthStart,
+        todayIso: data.todayIso,
+        daysInMonth,
+        contentWidth: effectiveDesktopGridWidth,
+        viewportWidth: desktopGridWidth,
+      });
+      lastAutoScrollKeyRef.current = key;
+      const frame = requestAnimationFrame(() => {
+        desktopMatrixScrollRef.current?.scrollTo({ x: targetX, animated: false });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [
+    data.loading,
+    data.monthStart,
+    data.todayIso,
+    daysInMonth,
+    desktopGridWidth,
+    desktopNeedsScroll,
+    effectiveDesktopGridWidth,
+    isMobile,
+    mobileGridWidth,
+    mobileTab,
+    mobileViewportWidth,
+    snapshot,
+  ]);
 
   const handleToggleHabit = async (habitId: string, logDate: string) => {
     setActionError(null);
@@ -315,9 +389,16 @@ export function OnPaceScreen() {
                 </View>
 
                 <ScrollView
+                  ref={mobileMatrixScrollRef}
                   nativeID={HOVER_SCROLL_ID}
                   horizontal
                   showsHorizontalScrollIndicator={Platform.OS === 'web'}
+                  onLayout={(e) => {
+                    const measured = Math.floor(e.nativeEvent.layout.width);
+                    if (measured > 0 && measured !== mobileViewportWidth) {
+                      setMobileViewportWidth(measured);
+                    }
+                  }}
                 >
                   <View>
                     <PulseChart series={pulseSeries} gridWidth={mobileGridWidth} />
@@ -375,6 +456,7 @@ export function OnPaceScreen() {
                   {desktopGridWidth > 0 ? (
                     desktopNeedsScroll ? (
                       <ScrollView
+                        ref={desktopMatrixScrollRef}
                         nativeID={HOVER_SCROLL_ID}
                         horizontal
                         showsHorizontalScrollIndicator={Platform.OS === 'web'}
