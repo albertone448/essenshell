@@ -8,6 +8,7 @@ import {
   buildMonthDays,
   buildRecentMonthDaysStrip,
   canNavigateNextMonth,
+  computeInitialMatrixScrollX,
   countHabitActiveDaysInMonth,
   filterHabitsForDate,
   filterHabitsForMonth,
@@ -286,5 +287,62 @@ describe('onpace goalUtils & summaryUtils', () => {
     expect(variableSeries.points[4].activeHabitsCount).toBe(2);
     // Dec 6 (index 5): h2 archived -> ceiling drops to 1
     expect(variableSeries.points[5].activeHabitsCount).toBe(1);
+  });
+
+  it('computes initial horizontal scroll offset to keep today visible in overflowing monthly grids', () => {
+    // 31 days * 32px = 992px content, 320px viewport (10 columns visible)
+    expect(
+      computeInitialMatrixScrollX({
+        monthStartIso: '2026-12-01',
+        todayIso: '2026-12-05',
+        daysInMonth: 31,
+        contentWidth: 992,
+        viewportWidth: 320,
+      }),
+    ).toBe(0);
+
+    // Day 28 -> targetRightEdge = 29 * 32 = 928 -> 928 - 320 = 608
+    expect(
+      computeInitialMatrixScrollX({
+        monthStartIso: '2026-12-01',
+        todayIso: '2026-12-28',
+        daysInMonth: 31,
+        contentWidth: 992,
+        viewportWidth: 320,
+      }),
+    ).toBe(608);
+
+    // Day 31 -> clamped to maxScrollX = 992 - 320 = 672
+    expect(
+      computeInitialMatrixScrollX({
+        monthStartIso: '2026-12-01',
+        todayIso: '2026-12-31',
+        daysInMonth: 31,
+        contentWidth: 992,
+        viewportWidth: 320,
+      }),
+    ).toBe(672);
+
+    // Past month always starts at day 1 (scrollX = 0)
+    expect(
+      computeInitialMatrixScrollX({
+        monthStartIso: '2026-11-01',
+        todayIso: '2026-12-29',
+        daysInMonth: 30,
+        contentWidth: 960,
+        viewportWidth: 320,
+      }),
+    ).toBe(0);
+
+    // Fits without scrolling -> 0
+    expect(
+      computeInitialMatrixScrollX({
+        monthStartIso: '2026-12-01',
+        todayIso: '2026-12-29',
+        daysInMonth: 31,
+        contentWidth: 682,
+        viewportWidth: 800,
+      }),
+    ).toBe(0);
   });
 });
